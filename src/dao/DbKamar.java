@@ -1,0 +1,170 @@
+package dao;
+
+import model.KamarBase;
+import model.KamarReguler;
+import model.KamarVIP;
+import model.KategoriKamar;
+import model.PemilikKost;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+
+
+public class DbKamar {
+
+    private KamarBase mapRowToKamar(ResultSet rs) throws SQLException {
+        PemilikKost pemilik = new PemilikKost(
+            rs.getInt("id_user"),
+            rs.getString("nama_pemilik"),
+            rs.getString("email_pemilik"),
+            "",
+            rs.getString("no_hp_pemilik")
+        );
+        KategoriKamar kategori = new KategoriKamar(
+            rs.getInt("id_kategori"),
+            rs.getString("nama_kategori"),
+            rs.getString("deskripsi_kategori")
+        );
+
+        int idKamar = rs.getInt("id_kamar");
+        String nomor = rs.getString("nomor_kamar");
+        String status = rs.getString("status_kamar");
+        double harga = rs.getDouble("harga");
+        String fasilitas = rs.getString("fasilitas");
+
+        if ("VIP".equalsIgnoreCase(kategori.getNamaKategori())) {
+            return new KamarVIP(idKamar, pemilik, kategori, nomor, status, harga, fasilitas);
+        } else {
+            return new KamarReguler(idKamar, pemilik, kategori, nomor, status, harga, fasilitas);
+        }
+    }
+
+    private String baseSelectQuery() {
+        return "SELECT k.*, u.nama AS nama_pemilik, u.email AS email_pemilik, u.no_hp AS no_hp_pemilik, " +
+               "kat.nama_kategori, kat.deskripsi AS deskripsi_kategori " +
+               "FROM kamar k " +
+               "JOIN user u ON k.id_user = u.id_user " +
+               "JOIN kategori_kamar kat ON k.id_kategori = kat.id_kategori ";
+    }
+
+    public List<KamarBase> getAllKamar() throws SQLException {
+        List<KamarBase> list = new ArrayList<>();
+        String sql = baseSelectQuery() + "ORDER BY k.nomor_kamar ASC";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                list.add(mapRowToKamar(rs));
+            }
+        }
+        return list;
+    }
+
+    public List<KamarBase> getKamarTersedia() throws SQLException {
+        List<KamarBase> list = new ArrayList<>();
+        String sql = baseSelectQuery() + "WHERE k.status_kamar = 'Tersedia' ORDER BY k.nomor_kamar ASC";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                list.add(mapRowToKamar(rs));
+            }
+        }
+        return list;
+    }
+
+    public List<KategoriKamar> getAllKategori() throws SQLException {
+        List<KategoriKamar> list = new ArrayList<>();
+        String sql = "SELECT * FROM kategori_kamar ORDER BY id_kategori ASC";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                list.add(new KategoriKamar(
+                    rs.getInt("id_kategori"),
+                    rs.getString("nama_kategori"),
+                    rs.getString("deskripsi")
+                ));
+            }
+        }
+        return list;
+    }
+
+    public void tambahKamar(KamarBase kamar) throws SQLException {
+        String sql = "INSERT INTO kamar (id_user, id_kategori, nomor_kamar, status_kamar, harga, fasilitas) " +
+                     "VALUES (?, ?, ?, ?, ?, ?)";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, kamar.getPemilik().getIdUser());
+            ps.setInt(2, kamar.getKategori().getIdKategori());
+            ps.setString(3, kamar.getNomorKamar());
+            ps.setString(4, kamar.getStatusKamar());
+            ps.setDouble(5, kamar.getHarga());
+            ps.setString(6, kamar.getFasilitas());
+            ps.executeUpdate();
+        }
+    }
+
+    public void ubahKamar(KamarBase kamar) throws SQLException {
+        String sql = "UPDATE kamar SET id_user = ?, id_kategori = ?, nomor_kamar = ?, " +
+                     "status_kamar = ?, harga = ?, fasilitas = ? WHERE id_kamar = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, kamar.getPemilik().getIdUser());
+            ps.setInt(2, kamar.getKategori().getIdKategori());
+            ps.setString(3, kamar.getNomorKamar());
+            ps.setString(4, kamar.getStatusKamar());
+            ps.setDouble(5, kamar.getHarga());
+            ps.setString(6, kamar.getFasilitas());
+            ps.setInt(7, kamar.getIdKamar());
+            ps.executeUpdate();
+        }
+    }
+
+    public void hapusKamar(int idKamar) throws SQLException {
+        String sql = "DELETE FROM kamar WHERE id_kamar = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, idKamar);
+            ps.executeUpdate();
+        }
+    }
+
+    public List<KamarBase> cariKamar(String keyword) throws SQLException {
+        List<KamarBase> list = new ArrayList<>();
+        String sql = baseSelectQuery() +
+                     "WHERE k.nomor_kamar LIKE ? OR k.fasilitas LIKE ? OR kat.nama_kategori LIKE ? " +
+                     "ORDER BY k.nomor_kamar ASC";
+        String pattern = "%" + keyword + "%";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, pattern);
+            ps.setString(2, pattern);
+            ps.setString(3, pattern);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapRowToKamar(rs));
+                }
+            }
+        }
+        return list;
+    }
+
+    public List<KamarBase> cariKamar(double maxHarga) throws SQLException {
+        List<KamarBase> list = new ArrayList<>();
+        String sql = baseSelectQuery() + "WHERE k.harga <= ? ORDER BY k.harga ASC";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setDouble(1, maxHarga);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapRowToKamar(rs));
+                }
+            }
+        }
+        return list;
+    }
+}
