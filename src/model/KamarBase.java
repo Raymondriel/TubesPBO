@@ -6,7 +6,7 @@ public abstract class KamarBase {
     private PemilikKost pemilik;
     private KategoriKamar kategori;
     private String nomorKamar;
-    private String statusKamar; // 'Tersedia', 'Terisi', 'Perbaikan'
+    private String statusKamar;
     protected double harga;
     private String fasilitas;
 
