@@ -2,6 +2,7 @@ package view;
 
 import dao.DbKomplain;
 import dao.DbUser;
+import model.AkunUser;
 import model.Komplain;
 import model.Penyewa;
 
@@ -40,8 +41,14 @@ public class FrameKomplain extends JFrame {
 
     private JTable tblKomplain;
     private DefaultTableModel tableModel;
+    private final AkunUser currentUser;
 
     public FrameKomplain() {
+        this(null);
+    }
+
+    public FrameKomplain(AkunUser user) {
+        this.currentUser = user;
         setTitle("Kostopia - Manajemen Komplain");
         setSize(950, 600);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
@@ -67,6 +74,10 @@ public class FrameKomplain extends JFrame {
         JButton btnAjukan = new JButton("Kirim Komplain");
         btnAjukan.addActionListener(e -> ajukanKomplain());
 
+        boolean isPenyewa = (currentUser == null || "Penyewa".equalsIgnoreCase(currentUser.getRole()));
+        boolean isPemilik = (currentUser == null || "Pemilik".equalsIgnoreCase(currentUser.getRole()));
+        btnAjukan.setEnabled(isPenyewa);
+
         panelAjukan.add(new JLabel("Penyewa:"));
         panelAjukan.add(cbPenyewa);
         panelAjukan.add(new JLabel("Judul Keluhan:"));
@@ -85,6 +96,9 @@ public class FrameKomplain extends JFrame {
         txtTanggapan = new JTextArea(2, 15);
         JButton btnTanggapi = new JButton("Simpan Tanggapan");
         btnTanggapi.addActionListener(e -> tanggapiKomplain());
+
+        boolean isPemilikTanggapi = (currentUser == null || "Pemilik".equalsIgnoreCase(currentUser.getRole()));
+        btnTanggapi.setEnabled(isPemilikTanggapi);
 
         panelTanggapi.add(new JLabel("ID Komplain:"));
         panelTanggapi.add(txtIdKomplain);
@@ -132,6 +146,13 @@ public class FrameKomplain extends JFrame {
             cbPenyewa.removeAllItems();
             for (Penyewa p : dbUser.getAllPenyewa()) {
                 cbPenyewa.addItem(p);
+                if (currentUser != null && "Penyewa".equalsIgnoreCase(currentUser.getRole())
+                        && p.getIdUser() == currentUser.getIdUser()) {
+                    cbPenyewa.setSelectedItem(p);
+                }
+            }
+            if (currentUser != null && "Penyewa".equalsIgnoreCase(currentUser.getRole())) {
+                cbPenyewa.setEnabled(false);
             }
         } catch (SQLException e) {
             JOptionPane.showMessageDialog(this, "Gagal memuat daftar penyewa: " + e.getMessage(),

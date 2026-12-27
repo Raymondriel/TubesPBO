@@ -65,9 +65,9 @@ public class MainKostopia extends JFrame {
         btnLogout.setFont(btnFont);
         btnKeluar.setFont(btnFont);
 
-        btnKamar.addActionListener(e -> new FrameKamar().setVisible(true));
-        btnPenyewaan.addActionListener(e -> new FramePenyewaan().setVisible(true));
-        btnKomplain.addActionListener(e -> new FrameKomplain().setVisible(true));
+        btnKamar.addActionListener(e -> new FrameKamar(currentUser).setVisible(true));
+        btnPenyewaan.addActionListener(e -> new FramePenyewaan(currentUser).setVisible(true));
+        btnKomplain.addActionListener(e -> new FrameKomplain(currentUser).setVisible(true));
         btnLogout.addActionListener(e -> prosesLogout());
         btnKeluar.addActionListener(e -> System.exit(0));
 

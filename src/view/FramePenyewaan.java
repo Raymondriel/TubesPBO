@@ -4,6 +4,7 @@ import dao.DbKamar;
 import dao.DbPenyewaan;
 import dao.DbUser;
 import exception.KostopiaException;
+import model.AkunUser;
 import model.KamarBase;
 import model.Pembayaran;
 import model.Penyewa;
@@ -59,8 +60,14 @@ public class FramePenyewaan extends JFrame {
 
     private JTable tblTransaksi;
     private DefaultTableModel tableModel;
+    private final AkunUser currentUser;
 
     public FramePenyewaan() {
+        this(null);
+    }
+
+    public FramePenyewaan(AkunUser user) {
+        this.currentUser = user;
         setTitle("Kostopia - Transaksi Penyewaan & Pembayaran");
         setSize(980, 620);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
@@ -181,6 +188,13 @@ public class FramePenyewaan extends JFrame {
             cbPenyewa.removeAllItems();
             for (Penyewa p : dbUser.getAllPenyewa()) {
                 cbPenyewa.addItem(p);
+                if (currentUser != null && "Penyewa".equalsIgnoreCase(currentUser.getRole())
+                        && p.getIdUser() == currentUser.getIdUser()) {
+                    cbPenyewa.setSelectedItem(p);
+                }
+            }
+            if (currentUser != null && "Penyewa".equalsIgnoreCase(currentUser.getRole())) {
+                cbPenyewa.setEnabled(false);
             }
 
             cbKamarTersedia.removeAllItems();

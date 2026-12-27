@@ -2,6 +2,7 @@ package view;
 
 import dao.DbKamar;
 import dao.DbUser;
+import model.AkunUser;
 import model.KamarBase;
 import model.KamarReguler;
 import model.KamarVIP;
@@ -42,9 +43,15 @@ public class FrameKamar extends JFrame {
 
     private JTable tblKamar;
     private DefaultTableModel tableModel;
+    private final AkunUser currentUser;
 
     public FrameKamar() {
-        setTitle("Kostopia");
+        this(null);
+    }
+
+    public FrameKamar(AkunUser user) {
+        this.currentUser = user;
+        setTitle("Kostopia - Manajemen Kamar");
         setSize(950, 600);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
@@ -110,6 +117,11 @@ public class FrameKamar extends JFrame {
         btnCariKeyword.addActionListener(e -> cariByKeyword());
         btnCariHarga.addActionListener(e -> cariByMaxHarga());
         btnTampilSemua.addActionListener(e -> loadTableData(null));
+
+        boolean isPemilik = (currentUser == null || "Pemilik".equalsIgnoreCase(currentUser.getRole()));
+        btnTambah.setEnabled(isPemilik);
+        btnUbah.setEnabled(isPemilik);
+        btnHapus.setEnabled(isPemilik);
 
         buttonPanel.add(btnTambah);
         buttonPanel.add(btnUbah);
