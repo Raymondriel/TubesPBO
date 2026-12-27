@@ -8,7 +8,7 @@ public class Komplain {
     private String judul;
     private String deskripsi;
     private Date tanggalKomplain;
-    private String statusKomplain; // 'Diajukan', 'Diproses', 'Selesai'
+    private String statusKomplain;
     private String tanggapan;
 
     public Komplain() {
