@@ -136,6 +136,19 @@ public class DbPenyewaan {
         }
     }
 
+    public void perbaruiBuktiPembayaran(int idTagihan, String bukti) throws SQLException, KostopiaException {
+        String sql = "UPDATE pembayaran SET bukti_pembayaran = ? WHERE id_tagihan = ? " +
+                     "ORDER BY id_pembayaran DESC LIMIT 1";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, bukti);
+            ps.setInt(2, idTagihan);
+            if (ps.executeUpdate() != 1) {
+                throw new KostopiaException("Tidak ditemukan pembayaran untuk tagihan ini.");
+            }
+        }
+    }
+
     public List<Object[]> getDaftarPenyewaanDanTagihan() throws SQLException {
         List<Object[]> rows = new ArrayList<>();
         String sql = "SELECT p.id_pemesanan, u.nama AS nama_penyewa, k.nomor_kamar, " +

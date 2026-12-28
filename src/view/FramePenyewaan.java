@@ -11,6 +11,7 @@ import model.Penyewa;
 import model.Penyewaan;
 import model.TagihanSewa;
 
+import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
@@ -28,6 +29,7 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.awt.Image;
+import java.awt.image.BufferedImage;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
@@ -39,7 +41,6 @@ import java.nio.file.StandardCopyOption;
 import java.sql.Date;
 import java.sql.SQLException;
 import java.time.LocalDate;
-import java.util.Arrays;
 import java.util.List;
 
 public class FramePenyewaan extends JFrame {
@@ -173,12 +174,8 @@ public class FramePenyewaan extends JFrame {
         String[] cols = {
             "ID Sewa", "Penyewa", "No Kamar", "Tgl Mulai", "Tgl Selesai",
             "Status Sewa", "ID Tagihan", "Total Tagihan", "Status Tagihan",
-            "Tgl Tagihan", "Jatuh Tempo"
+            "Tgl Tagihan", "Jatuh Tempo", "Bukti Pembayaran"
         };
-        if (!(user instanceof Penyewa)) {
-            cols = Arrays.copyOf(cols, cols.length + 1);
-            cols[cols.length - 1] = "Bukti Pembayaran";
-        }
         tableModel = new DefaultTableModel(cols, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -186,6 +183,9 @@ public class FramePenyewaan extends JFrame {
             }
         };
         tblTransaksi = new JTable(tableModel);
+        if (user instanceof Penyewa) {
+            tblTransaksi.removeColumn(tblTransaksi.getColumnModel().getColumn(11));
+        }
         tblTransaksi.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
@@ -200,13 +200,12 @@ public class FramePenyewaan extends JFrame {
                         return;
                     }
                     txtIdTagihan.setText(tableModel.getValueAt(row, 6).toString());
-                    txtTotalTagihan.setText(tableModel.getValueAt(row, 7).toString());
+                    double totalTagihan = ((Number) tableModel.getValueAt(row, 7)).doubleValue();
+                    txtTotalTagihan.setText(formatNominalRupiah(totalTagihan));
                     txtStatusTagihan.setText(tableModel.getValueAt(row, 8).toString());
-                    txtJumlahBayar.setText(tableModel.getValueAt(row, 7).toString());
-                    if (!(user instanceof Penyewa)) {
-                        Object bukti = tableModel.getValueAt(row, 11);
-                        txtBuktiBayar.setText(bukti == null ? "" : bukti.toString());
-                    }
+                    txtJumlahBayar.setText(formatNominalRupiah(totalTagihan));
+                    Object bukti = tableModel.getValueAt(row, 11);
+                    txtBuktiBayar.setText(bukti == null ? "" : bukti.toString());
                 }
             }
         });
@@ -309,7 +308,7 @@ public class FramePenyewaan extends JFrame {
                 : dbPenyewaan.getDaftarPenyewaanDanTagihan();
             tableModel.setRowCount(0);
             for (Object[] r : rows) {
-                tableModel.addRow(user instanceof Penyewa ? Arrays.copyOf(r, 11) : r);
+                tableModel.addRow(r);
             }
         } catch (SQLException e) {
             JOptionPane.showMessageDialog(this, "Gagal memuat data transaksi: " + e.getMessage(),
@@ -353,18 +352,35 @@ public class FramePenyewaan extends JFrame {
         if (result == JFileChooser.APPROVE_OPTION) {
             File selectedFile = chooser.getSelectedFile();
             try {
-                Path uploadDir = Paths.get("uploads", "bukti_pembayaran");
+                Path uploadDir = getDirektoriBuktiPembayaran();
                 Files.createDirectories(uploadDir);
 
                 String fileName = "bukti_" + System.currentTimeMillis() + "_" + selectedFile.getName();
                 Path targetPath = uploadDir.resolve(fileName);
                 Files.copy(selectedFile.toPath(), targetPath, StandardCopyOption.REPLACE_EXISTING);
 
-                txtBuktiBayar.setText(targetPath.toString());
-                JOptionPane.showMessageDialog(this, "Screenshot bukti pembayaran berhasil diupload!");
+                String pathTersimpan = targetPath.toAbsolutePath().normalize().toString();
+                txtBuktiBayar.setText(pathTersimpan);
+                if ("Lunas".equalsIgnoreCase(txtStatusTagihan.getText().trim())
+                        && !txtIdTagihan.getText().trim().isEmpty()) {
+                    dbPenyewaan.perbaruiBuktiPembayaran(
+                        Integer.parseInt(txtIdTagihan.getText().trim()), pathTersimpan
+                    );
+                    loadTableData();
+                    JOptionPane.showMessageDialog(this, "Bukti pembayaran berhasil diperbarui.");
+                } else {
+                    JOptionPane.showMessageDialog(this, "Bukti pembayaran berhasil diupload.");
+                }
             } catch (IOException e) {
                 JOptionPane.showMessageDialog(this, "Gagal menyimpan file gambar: " + e.getMessage(),
                     "Error Upload", JOptionPane.ERROR_MESSAGE);
+            } catch (NumberFormatException e) {
+                JOptionPane.showMessageDialog(this, "ID tagihan tidak valid.", "Error", JOptionPane.ERROR_MESSAGE);
+            } catch (SQLException e) {
+                JOptionPane.showMessageDialog(this, "Gagal memperbarui bukti di database: " + e.getMessage(),
+                    "Error Database", JOptionPane.ERROR_MESSAGE);
+            } catch (KostopiaException e) {
+                JOptionPane.showMessageDialog(this, e.getMessage(), "Aturan Bisnis", JOptionPane.WARNING_MESSAGE);
             }
         }
     }
@@ -372,19 +388,48 @@ public class FramePenyewaan extends JFrame {
     private void lihatBuktiPembayaran() {
         String pathStr = txtBuktiBayar.getText().trim();
         if (pathStr.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Belum ada bukti pembayaran yang dipilih.");
+            JOptionPane.showMessageDialog(this, "Transaksi ini belum memiliki bukti pembayaran.");
             return;
         }
-        File file = new File(pathStr);
-        if (!file.exists()) {
-            JOptionPane.showMessageDialog(this, "File gambar tidak ditemukan: " + pathStr,
+        Path file = resolvePathBukti(pathStr);
+        if (!Files.isRegularFile(file)) {
+            JOptionPane.showMessageDialog(this,
+                "File bukti tidak ditemukan di perangkat ini: " + pathStr
+                    + "\nUpload ulang bukti pembayaran jika file aslinya masih tersedia.",
                 "Info", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        ImageIcon icon = new ImageIcon(file.getAbsolutePath());
-        Image scaled = icon.getImage().getScaledInstance(380, -1, Image.SCALE_SMOOTH);
-        JOptionPane.showMessageDialog(this, new JLabel(new ImageIcon(scaled)),
-            "Preview Bukti Pembayaran", JOptionPane.PLAIN_MESSAGE);
+        try {
+            BufferedImage image = ImageIO.read(file.toFile());
+            if (image == null) {
+                JOptionPane.showMessageDialog(this, "File bukti bukan gambar yang dapat ditampilkan.",
+                    "Info", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            Image scaled = image.getScaledInstance(380, -1, Image.SCALE_SMOOTH);
+            JOptionPane.showMessageDialog(this, new JLabel(new ImageIcon(scaled)),
+                "Preview Bukti Pembayaran", JOptionPane.PLAIN_MESSAGE);
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(this, "Gagal membaca file bukti: " + e.getMessage(),
+                "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private Path getDirektoriBuktiPembayaran() {
+        return Paths.get(System.getProperty("user.home"), ".kostopia", "uploads", "bukti_pembayaran");
+    }
+
+    private Path resolvePathBukti(String pathStr) {
+        Path path = Paths.get(pathStr);
+        if (path.isAbsolute()) {
+            return path.normalize();
+        }
+
+        Path dariDirektoriKerja = Paths.get("").toAbsolutePath().resolve(path).normalize();
+        if (Files.isRegularFile(dariDirektoriKerja)) {
+            return dariDirektoriKerja;
+        }
+        return getDirektoriBuktiPembayaran().resolve(path.getFileName()).normalize();
     }
 
     private void prosesPembayaran() {
@@ -394,9 +439,9 @@ public class FramePenyewaan extends JFrame {
                 return;
             }
             int idTagihan = Integer.parseInt(txtIdTagihan.getText().trim());
-            double totalTagihan = Double.parseDouble(txtTotalTagihan.getText().trim());
+            double totalTagihan = parseNominalRupiah(txtTotalTagihan.getText());
             String statusTagihan = txtStatusTagihan.getText().trim();
-            double jumlahBayar = Double.parseDouble(txtJumlahBayar.getText().trim());
+            double jumlahBayar = parseNominalRupiah(txtJumlahBayar.getText());
             String metode = (String) cbMetodeBayar.getSelectedItem();
             String bukti = txtBuktiBayar.getText().trim();
 
@@ -409,9 +454,32 @@ public class FramePenyewaan extends JFrame {
             JOptionPane.showMessageDialog(this, "Pembayaran berhasil dicatat dan tagihan berstatus Lunas.");
             loadTableData();
         } catch (NumberFormatException e) {
-            JOptionPane.showMessageDialog(this, "Nominal bayar harus berupa angka yang valid.", "Validasi", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this,
+                "Masukkan nominal berupa angka, misalnya 11400000 atau 11.400.000.",
+                "Validasi", JOptionPane.WARNING_MESSAGE);
         } catch (KostopiaException e) {
             JOptionPane.showMessageDialog(this, e.getMessage(), "Aturan Bisnis", JOptionPane.WARNING_MESSAGE);
         }
+    }
+
+    private String formatNominalRupiah(double nominal) {
+        return String.format("%,.0f", nominal);
+    }
+
+    private double parseNominalRupiah(String nominal) {
+        String nilai = nominal.trim().replace("Rp", "").replace("rp", "").replace(" ", "");
+        if (nilai.matches("\\d{1,3}(\\.\\d{3})+")) {
+            nilai = nilai.replace(".", "");
+        } else if (nilai.matches("\\d{1,3}(,\\d{3})+")) {
+            nilai = nilai.replace(",", "");
+        }
+        if (!nilai.matches("\\d+(\\.\\d+)?([eE][+-]?\\d+)?")) {
+            throw new NumberFormatException("Format nominal tidak valid.");
+        }
+        double hasil = Double.parseDouble(nilai);
+        if (!Double.isFinite(hasil)) {
+            throw new NumberFormatException("Nominal harus berupa angka terbatas.");
+        }
+        return hasil;
     }
 }
