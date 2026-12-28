@@ -92,6 +92,9 @@ public class FramePenyewaan extends JFrame {
     }
 
     private void pilihKamar(int idKamar) {
+        if (cbKamarTersedia == null) {
+            return;
+        }
         for (int i = 0; i < cbKamarTersedia.getItemCount(); i++) {
             if (cbKamarTersedia.getItemAt(i).getIdKamar() == idKamar) {
                 cbKamarTersedia.setSelectedIndex(i);
@@ -102,33 +105,32 @@ public class FramePenyewaan extends JFrame {
     }
 
     private void initTopPanels() {
-        JPanel topContainer = new JPanel(new GridLayout(1, 2, 10, 10));
-        topContainer.setBorder(BorderFactory.createEmptyBorder(10, 10, 0, 10));
-
         boolean isPenyewa = user instanceof Penyewa;
-        JPanel panelSewa = new JPanel(new BorderLayout(6, 6));
-        panelSewa.setBorder(BorderFactory.createTitledBorder("Buat Penyewaan Baru"));
-
-        cbPenyewa = new JComboBox<>();
-        cbKamarTersedia = new JComboBox<>();
-        cbKamarTersedia.addActionListener(e -> updateTotalPreview());
-        txtTglMulai = new JTextField(LocalDate.now().toString());
-        txtTglSelesai = new JTextField(LocalDate.now().plusMonths(1).toString());
-        JButton btnBuatSewa = new JButton("Proses Penyewaan");
-        btnBuatSewa.addActionListener(e -> buatPenyewaan());
-
-        JPanel formSewa = new JPanel(new GridLayout(4, 2, 6, 6));
-        formSewa.add(new JLabel("Pilih Penyewa:"));
-        formSewa.add(cbPenyewa);
-        formSewa.add(new JLabel("Pilih Kamar Tersedia:"));
-        formSewa.add(cbKamarTersedia);
-        formSewa.add(new JLabel("Tanggal Mulai (YYYY-MM-DD):"));
-        formSewa.add(txtTglMulai);
-        formSewa.add(new JLabel("Tanggal Selesai (YYYY-MM-DD):"));
-        formSewa.add(txtTglSelesai);
-        panelSewa.add(formSewa, BorderLayout.NORTH);
-
+        JPanel topContainer = new JPanel(new GridLayout(1, isPenyewa ? 2 : 1, 10, 10));
+        topContainer.setBorder(BorderFactory.createEmptyBorder(10, 10, 0, 10));
         if (isPenyewa) {
+            JPanel panelSewa = new JPanel(new BorderLayout(6, 6));
+            panelSewa.setBorder(BorderFactory.createTitledBorder("Buat Penyewaan Baru"));
+
+            cbPenyewa = new JComboBox<>();
+            cbKamarTersedia = new JComboBox<>();
+            cbKamarTersedia.addActionListener(e -> updateTotalPreview());
+            txtTglMulai = new JTextField(LocalDate.now().toString());
+            txtTglSelesai = new JTextField(LocalDate.now().plusMonths(1).toString());
+            JButton btnBuatSewa = new JButton("Proses Penyewaan");
+            btnBuatSewa.addActionListener(e -> buatPenyewaan());
+
+            JPanel formSewa = new JPanel(new GridLayout(4, 2, 6, 6));
+            formSewa.add(new JLabel("Pilih Penyewa:"));
+            formSewa.add(cbPenyewa);
+            formSewa.add(new JLabel("Pilih Kamar Tersedia:"));
+            formSewa.add(cbKamarTersedia);
+            formSewa.add(new JLabel("Tanggal Mulai (YYYY-MM-DD):"));
+            formSewa.add(txtTglMulai);
+            formSewa.add(new JLabel("Tanggal Selesai (YYYY-MM-DD):"));
+            formSewa.add(txtTglSelesai);
+            panelSewa.add(formSewa, BorderLayout.NORTH);
+
             JPanel fasilitasPanel = new JPanel(new GridLayout(2, 3, 4, 2));
             fasilitasPanel.setBorder(BorderFactory.createTitledBorder("Fasilitas Tambahan"));
             for (FasilitasTambahan fasilitas : FasilitasTambahan.values()) {
@@ -150,8 +152,7 @@ public class FramePenyewaan extends JFrame {
 
             panelSewa.add(fasilitasPanel, BorderLayout.CENTER);
             panelSewa.add(bawahSewa, BorderLayout.SOUTH);
-        } else {
-            panelSewa.add(btnBuatSewa, BorderLayout.SOUTH);
+            topContainer.add(panelSewa);
         }
 
         JPanel panelBayar = new JPanel(new GridLayout(isPenyewa ? 7 : 2, 2, 6, 6));
@@ -205,7 +206,6 @@ public class FramePenyewaan extends JFrame {
             panelBayar.add(btnLihatBukti);
         }
 
-        topContainer.add(panelSewa);
         topContainer.add(panelBayar);
         add(topContainer, BorderLayout.NORTH);
     }
@@ -338,6 +338,9 @@ public class FramePenyewaan extends JFrame {
     }
 
     private void loadComboData() {
+        if (!(user instanceof Penyewa)) {
+            return;
+        }
         try {
             cbPenyewa.removeAllItems();
             for (Penyewa p : dbUser.getAllPenyewa()) {
