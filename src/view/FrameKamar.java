@@ -7,12 +7,10 @@ import model.KamarBase;
 import model.KamarReguler;
 import model.KamarVIP;
 import model.KategoriKamar;
-import model.FasilitasTambahan;
 import model.PemilikKost;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -28,11 +26,7 @@ import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.sql.SQLException;
-import java.util.EnumMap;
-import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 public class FrameKamar extends JFrame {
     private final DbKamar dbKamar = new DbKamar();
@@ -46,11 +40,6 @@ public class FrameKamar extends JFrame {
     private JTextField txtHarga;
     private JTextField txtTotalBulanan;
     private JTextField txtCari;
-    private final Map<FasilitasTambahan, JCheckBox> pilihanFasilitas =
-        new EnumMap<>(FasilitasTambahan.class);
-    private final Map<FasilitasTambahan, JLabel> hargaFasilitas =
-        new EnumMap<>(FasilitasTambahan.class);
-    private JLabel lblFasilitasDasar;
 
     private JTable tblKamar;
     private DefaultTableModel tableModel;
@@ -106,27 +95,6 @@ public class FrameKamar extends JFrame {
         formPanel.add(new JLabel(""));
         formPanel.add(new JLabel(""));
 
-        JPanel daftarFasilitas = new JPanel(new GridLayout(0, 1, 2, 2));
-        for (FasilitasTambahan fasilitas : FasilitasTambahan.values()) {
-            JCheckBox pilihan = new JCheckBox(fasilitas.getNama());
-            pilihan.setEnabled(false);
-            pilihanFasilitas.put(fasilitas, pilihan);
-
-            JPanel barisFasilitas = new JPanel(new BorderLayout(8, 0));
-            barisFasilitas.add(pilihan, BorderLayout.CENTER);
-            JLabel harga = new JLabel(String.format("Rp %,.0f / bulan", fasilitas.getHargaBulanan()));
-            hargaFasilitas.put(fasilitas, harga);
-            barisFasilitas.add(harga, BorderLayout.EAST);
-            daftarFasilitas.add(barisFasilitas);
-        }
-
-        JPanel fasilitasPanel = new JPanel(new BorderLayout(8, 4));
-        fasilitasPanel.setBorder(BorderFactory.createTitledBorder(
-            "Fasilitas Tambahan (dipilih oleh penyewa saat menyewa)"));
-        lblFasilitasDasar = new JLabel();
-        fasilitasPanel.add(lblFasilitasDasar, BorderLayout.NORTH);
-        fasilitasPanel.add(daftarFasilitas, BorderLayout.CENTER);
-
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 5));
         JButton btnTambah = new JButton("Tambah");
         JButton btnUbah = new JButton("Ubah");
@@ -156,19 +124,15 @@ public class FrameKamar extends JFrame {
         buttonPanel.add(btnCariHarga);
         buttonPanel.add(btnTampilSemua);
 
-        JPanel bottomPanel = new JPanel(new BorderLayout(0, 6));
-        bottomPanel.add(fasilitasPanel, BorderLayout.CENTER);
-        bottomPanel.add(buttonPanel, BorderLayout.SOUTH);
-
         topPanel.add(formPanel, BorderLayout.CENTER);
-        topPanel.add(bottomPanel, BorderLayout.SOUTH);
+        topPanel.add(buttonPanel, BorderLayout.SOUTH);
         add(topPanel, BorderLayout.NORTH);
     }
 
     private void initTablePanel() {
         String[] columns = {
             "ID", "Nomor Kamar", "Kategori", "Pemilik", "Status",
-            "Harga Dasar", "Biaya Bulanan", "Fasilitas Termasuk", "Fasilitas Tambahan"
+            "Harga Dasar", "Biaya Bulanan", "Fasilitas Termasuk"
         };
         tableModel = new DefaultTableModel(columns, 0) {
             @Override
@@ -222,9 +186,7 @@ public class FrameKamar extends JFrame {
                     k.getStatusKamar(),
                     String.format("Rp %,.0f", k.getHarga()),
                     String.format("Rp %,.0f", k.hitungBiayaBulanan()),
-                    k.getFasilitasDasar(),
-                    k.getFasilitas() == null || k.getFasilitas().trim().isEmpty()
-                        ? "-" : k.getFasilitas()
+                    k.getFasilitasDasar()
                 });
             }
         } catch (SQLException e) {
@@ -250,53 +212,14 @@ public class FrameKamar extends JFrame {
         KategoriKamar kategori = (KategoriKamar) cbKategori.getSelectedItem();
         if (kategori == null) {
             txtHarga.setText("");
-            lblFasilitasDasar.setText("Pilih kategori kamar untuk melihat fasilitas yang termasuk.");
-            for (Map.Entry<FasilitasTambahan, JCheckBox> entry : pilihanFasilitas.entrySet()) {
-                entry.getValue().setEnabled(true);
-                hargaFasilitas.get(entry.getKey()).setText(
-                    String.format("Rp %,.0f / bulan", entry.getKey().getHargaBulanan())
-                );
-            }
-            updateTotalBulanan();
+            txtTotalBulanan.setText("");
             return;
         }
         double harga = "VIP".equalsIgnoreCase(kategori.getNamaKategori())
             ? KamarVIP.HARGA_DASAR
             : KamarReguler.HARGA_DASAR;
-        boolean vip = "VIP".equalsIgnoreCase(kategori.getNamaKategori());
         txtHarga.setText(String.format("%,.0f", harga));
-        lblFasilitasDasar.setText("Termasuk harga dasar: "
-            + (vip ? KamarVIP.FASILITAS_DASAR : KamarReguler.FASILITAS_DASAR) + ".");
-        for (Map.Entry<FasilitasTambahan, JCheckBox> entry : pilihanFasilitas.entrySet()) {
-            boolean termasuk = vip && entry.getKey().isTermasukVip();
-            if (termasuk) {
-                entry.getValue().setSelected(false);
-            }
-            entry.getValue().setEnabled(!termasuk);
-            hargaFasilitas.get(entry.getKey()).setText(
-                termasuk ? "Termasuk harga dasar"
-                    : String.format("Rp %,.0f / bulan", entry.getKey().getHargaBulanan())
-            );
-        }
-        updateTotalBulanan();
-    }
-
-    private void updateTotalBulanan() {
-        KategoriKamar kategori = (KategoriKamar) cbKategori.getSelectedItem();
-        if (kategori == null) {
-            txtTotalBulanan.setText("");
-            return;
-        }
-        boolean vip = "VIP".equalsIgnoreCase(kategori.getNamaKategori());
-        double total = vip
-            ? KamarVIP.HARGA_DASAR
-            : KamarReguler.HARGA_DASAR;
-        for (Map.Entry<FasilitasTambahan, JCheckBox> entry : pilihanFasilitas.entrySet()) {
-            if (entry.getValue().isSelected() && (!vip || !entry.getKey().isTermasukVip())) {
-                total += entry.getKey().getHargaBulanan();
-            }
-        }
-        txtTotalBulanan.setText(String.format("%,.0f", total));
+        txtTotalBulanan.setText(String.format("%,.0f", harga));
     }
 
     private void tambahKamar() {
@@ -405,25 +328,12 @@ public class FrameKamar extends JFrame {
 
         cbStatus.setSelectedItem(tableModel.getValueAt(row, 4).toString());
         updateHargaDasar();
-        Object fasilitasValue = tableModel.getValueAt(row, 8);
-        String daftarFasilitas = fasilitasValue == null || "-".equals(fasilitasValue)
-            ? "" : fasilitasValue.toString();
-        Set<FasilitasTambahan> terpilih = FasilitasTambahan.dariDaftar(daftarFasilitas);
-        boolean vip = "VIP".equalsIgnoreCase(kategoriNama);
-        for (Map.Entry<FasilitasTambahan, JCheckBox> entry : pilihanFasilitas.entrySet()) {
-            entry.getValue().setSelected(terpilih.contains(entry.getKey())
-                && (!vip || !entry.getKey().isTermasukVip()));
-        }
-        updateTotalBulanan();
     }
 
     private void resetForm() {
         txtIdKamar.setText("");
         txtNomorKamar.setText("");
         txtCari.setText("");
-        for (JCheckBox pilihan : pilihanFasilitas.values()) {
-            pilihan.setSelected(false);
-        }
         if (cbPemilik.getItemCount() > 0) cbPemilik.setSelectedIndex(0);
         if (cbKategori.getItemCount() > 0) {
             cbKategori.setSelectedIndex(0);

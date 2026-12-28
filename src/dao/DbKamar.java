@@ -124,7 +124,7 @@ public class DbKamar {
             throw new KostopiaException("Kamar sedang disewa. Selesaikan atau batalkan sewanya dulu.");
         }
         String sql = "UPDATE kamar SET id_user = ?, id_kategori = ?, nomor_kamar = ?, " +
-                     "status_kamar = ?, harga = ?, fasilitas = ? WHERE id_kamar = ?";
+                     "status_kamar = ?, harga = ? WHERE id_kamar = ?";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, kamar.getPemilik().getIdUser());
@@ -132,8 +132,7 @@ public class DbKamar {
             ps.setString(3, kamar.getNomorKamar());
             ps.setString(4, kamar.getStatusKamar());
             ps.setDouble(5, kamar.getHarga());
-            ps.setString(6, kamar.getFasilitas());
-            ps.setInt(7, kamar.getIdKamar());
+            ps.setInt(6, kamar.getIdKamar());
             ps.executeUpdate();
         }
     }

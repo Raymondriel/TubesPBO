@@ -225,6 +225,8 @@ public class FramePenyewaan extends JFrame {
         tblTransaksi = new JTable(tableModel);
         if (user instanceof Penyewa) {
             tblTransaksi.removeColumn(tblTransaksi.getColumnModel().getColumn(12));
+        } else {
+            tblTransaksi.removeColumn(tblTransaksi.getColumnModel().getColumn(11));
         }
         tblTransaksi.addMouseListener(new MouseAdapter() {
             @Override
