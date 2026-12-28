@@ -222,6 +222,20 @@ public class FramePenyewaan extends JFrame {
         });
         if (!(user instanceof Penyewa)) {
             JPanel aksi = new JPanel();
+            tombolAksi(aksi, "Konfirmasi Lunas", 6, id -> {
+                if (JOptionPane.showConfirmDialog(this,
+                        "Tetapkan tagihan ini sebagai sudah lunas?",
+                        "Konfirmasi Pemilik", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
+                    dbPenyewaan.ubahStatusTagihan(id, "Lunas");
+                }
+            });
+            tombolAksi(aksi, "Tandai Belum Lunas", 6, id -> {
+                if (JOptionPane.showConfirmDialog(this,
+                        "Tetapkan tagihan ini sebagai belum lunas?",
+                        "Konfirmasi Pemilik", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
+                    dbPenyewaan.ubahStatusTagihan(id, "Belum Lunas");
+                }
+            });
             tombolAksi(aksi, "Selesaikan Sewa", 0, id -> dbPenyewaan.akhiriSewa(id, "Selesai"));
             tombolAksi(aksi, "Batalkan Sewa", 0, id -> dbPenyewaan.akhiriSewa(id, "Batal"));
             tombolAksi(aksi, "Ubah Tgl Selesai", 0, id -> {
@@ -451,7 +465,8 @@ public class FramePenyewaan extends JFrame {
                 jumlahBayar, metode, bukti);
 
             dbPenyewaan.prosesPembayaran(tagihan, pembayaran);
-            JOptionPane.showMessageDialog(this, "Pembayaran berhasil dicatat dan tagihan berstatus Lunas.");
+            JOptionPane.showMessageDialog(this,
+                "Bukti pembayaran berhasil dikirim. Status tetap Belum Lunas sampai dikonfirmasi pemilik.");
             loadTableData();
         } catch (NumberFormatException e) {
             JOptionPane.showMessageDialog(this,

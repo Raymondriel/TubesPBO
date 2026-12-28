@@ -92,6 +92,5 @@ public class TagihanSewa implements IPembayaran {
         if (nominalDibayar > this.totalTagihan) {
             throw new KostopiaException("Nominal pembayaran melebihi total tagihan.");
         }
-        this.statusTagihan = "Lunas";
     }
 }

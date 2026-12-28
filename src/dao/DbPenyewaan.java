@@ -96,12 +96,19 @@ public class DbPenyewaan {
             conn = DatabaseConnection.getConnection();
             conn.setAutoCommit(false);
 
-            String sqlTagihan = "UPDATE tagihan SET status_tagihan = 'Lunas' WHERE id_tagihan = ? "
-                    + "AND status_tagihan = 'Belum Lunas' AND total_tagihan = ? AND id_pemesanan IN "
+            String sqlTagihan = "SELECT id_tagihan FROM tagihan "
+                    + "WHERE id_tagihan = ? AND status_tagihan = 'Belum Lunas' AND total_tagihan = ? "
+                    + "AND id_pemesanan IN "
                     + "(SELECT id_pemesanan FROM penyewaan WHERE status_pemesanan <> 'Batal')";
-            if (Db.jalankan(conn, sqlTagihan, tagihan.getIdTagihan(), tagihan.getTotalTagihan()) != 1) {
-                conn.rollback();
-                throw new KostopiaException("Tagihan sudah lunas, berubah, atau sewanya dibatalkan.");
+            try (PreparedStatement psTagihan = conn.prepareStatement(sqlTagihan)) {
+                psTagihan.setInt(1, tagihan.getIdTagihan());
+                psTagihan.setDouble(2, tagihan.getTotalTagihan());
+                try (ResultSet rs = psTagihan.executeQuery()) {
+                    if (!rs.next()) {
+                        conn.rollback();
+                        throw new KostopiaException("Tagihan sudah lunas, berubah, atau sewanya dibatalkan.");
+                    }
+                }
             }
 
             String sqlBayar = "INSERT INTO pembayaran (id_tagihan, tanggal_bayar, jumlah_bayar, metode_pembayaran, bukti_pembayaran) " +
@@ -133,6 +140,32 @@ public class DbPenyewaan {
                 } catch (SQLException ignored) {
                 }
             }
+        }
+    }
+
+    public void ubahStatusTagihan(int idTagihan, String status) throws SQLException, KostopiaException {
+        if (!"Lunas".equals(status) && !"Belum Lunas".equals(status)) {
+            throw new KostopiaException("Status tagihan tidak valid.");
+        }
+        if ("Lunas".equals(status)) {
+            try (Connection conn = DatabaseConnection.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(
+                     "SELECT 1 FROM pembayaran WHERE id_tagihan = ? LIMIT 1")) {
+                ps.setInt(1, idTagihan);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        throw new KostopiaException("Tagihan belum memiliki bukti pembayaran.");
+                    }
+                }
+            }
+        }
+
+        if (Db.jalankan("UPDATE tagihan SET status_tagihan = ? "
+                + "WHERE id_tagihan = ? AND status_tagihan <> ?",
+                status, idTagihan, status) != 1) {
+            throw new KostopiaException(status.equals("Lunas")
+                ? "Tagihan sudah lunas atau tidak ditemukan."
+                : "Tagihan sudah berstatus Belum Lunas atau tidak ditemukan.");
         }
     }
 
