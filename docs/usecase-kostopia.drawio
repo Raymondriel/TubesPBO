@@ -1,0 +1,96 @@
+<mxfile host="app.diagrams.net" agent="Antigravity" version="24.7.17" type="device">
+  <diagram id="usecase-kostopia" name="Use Case Kostopia">
+    <mxGraphModel dx="1422" dy="794" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="820" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- System Boundary -->
+        <mxCell id="boundary" value="Kostopia (Sistem Manajemen Kost)" style="swimlane;whiteSpace=wrap;html=1;startSize=32;fontStyle=1;fontSize=14;fillColor=#ffffff;strokeColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="230" y="30" width="740" height="740" as="geometry" />
+        </mxCell>
+
+        <!-- Actors -->
+        <mxCell id="actor_penyewa" value="Penyewa" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="80" y="320" width="40" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="actor_pemilik" value="Pemilik (Admin)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="320" width="40" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- Use Cases: Penyewa -->
+        <mxCell id="uc_daftar" value="Daftar Akun" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;" vertex="1" parent="boundary">
+          <mxGeometry x="45" y="60" width="170" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_lihat_kamar" value="Melihat &amp; Mencari Kamar&lt;br&gt;(Harga, Kategori, Fasilitas)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;" vertex="1" parent="boundary">
+          <mxGeometry x="45" y="150" width="190" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_pesan" value="Memesan Kamar" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;" vertex="1" parent="boundary">
+          <mxGeometry x="45" y="250" width="175" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_bayar" value="Membayar Tagihan &amp;&lt;br&gt;Upload Bukti Bayar" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;" vertex="1" parent="boundary">
+          <mxGeometry x="45" y="340" width="185" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_komplain" value="Mengajukan Komplain" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;" vertex="1" parent="boundary">
+          <mxGeometry x="45" y="440" width="175" height="55" as="geometry" />
+        </mxCell>
+
+        <!-- Use Cases: Bersama (Tengah) -->
+        <mxCell id="uc_login" value="Login" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="boundary">
+          <mxGeometry x="295" y="325" width="150" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_logout" value="Logout" style="ellipse;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontStyle=1;" vertex="1" parent="boundary">
+          <mxGeometry x="295" y="630" width="150" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- Use Cases: Pemilik -->
+        <mxCell id="uc_tambah" value="Menambah Kamar" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;" vertex="1" parent="boundary">
+          <mxGeometry x="510" y="70" width="180" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_edit" value="Mengubah Data &amp;&lt;br&gt;Status Kamar" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;" vertex="1" parent="boundary">
+          <mxGeometry x="510" y="160" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_hapus" value="Menghapus Kamar" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;" vertex="1" parent="boundary">
+          <mxGeometry x="510" y="255" width="180" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_kelola_tagihan" value="Mengelola Tagihan &amp;&lt;br&gt;Verifikasi Pembayaran" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;" vertex="1" parent="boundary">
+          <mxGeometry x="510" y="350" width="185" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_kelola_komplain" value="Menanggapi &amp; Mengelola&lt;br&gt;Komplain Penyewa" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;" vertex="1" parent="boundary">
+          <mxGeometry x="510" y="450" width="185" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- Associations: Penyewa -->
+        <mxCell id="ap1" style="endArrow=none;html=1;" edge="1" parent="1" source="actor_penyewa" target="uc_daftar"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="ap2" style="endArrow=none;html=1;" edge="1" parent="1" source="actor_penyewa" target="uc_lihat_kamar"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="ap3" style="endArrow=none;html=1;" edge="1" parent="1" source="actor_penyewa" target="uc_pesan"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="ap4" style="endArrow=none;html=1;" edge="1" parent="1" source="actor_penyewa" target="uc_bayar"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="ap5" style="endArrow=none;html=1;" edge="1" parent="1" source="actor_penyewa" target="uc_komplain"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="ap6" style="endArrow=none;html=1;" edge="1" parent="1" source="actor_penyewa" target="uc_login"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="ap7" style="endArrow=none;html=1;" edge="1" parent="1" source="actor_penyewa" target="uc_logout"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- Associations: Pemilik -->
+        <mxCell id="am1" style="endArrow=none;html=1;" edge="1" parent="1" source="actor_pemilik" target="uc_tambah"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="am2" style="endArrow=none;html=1;" edge="1" parent="1" source="actor_pemilik" target="uc_edit"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="am3" style="endArrow=none;html=1;" edge="1" parent="1" source="actor_pemilik" target="uc_hapus"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="am4" style="endArrow=none;html=1;" edge="1" parent="1" source="actor_pemilik" target="uc_kelola_tagihan"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="am5" style="endArrow=none;html=1;" edge="1" parent="1" source="actor_pemilik" target="uc_kelola_komplain"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="am6" style="endArrow=none;html=1;" edge="1" parent="1" source="actor_pemilik" target="uc_login"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="am7" style="endArrow=none;html=1;" edge="1" parent="1" source="actor_pemilik" target="uc_logout"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- Include Login: Penyewa -->
+        <mxCell id="inc_p1" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;" style="endArrow=open;endSize=10;dashed=1;html=1;" edge="1" parent="boundary" source="uc_lihat_kamar" target="uc_login"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="inc_p2" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;" style="endArrow=open;endSize=10;dashed=1;html=1;" edge="1" parent="boundary" source="uc_pesan" target="uc_login"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="inc_p3" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;" style="endArrow=open;endSize=10;dashed=1;html=1;" edge="1" parent="boundary" source="uc_bayar" target="uc_login"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="inc_p4" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;" style="endArrow=open;endSize=10;dashed=1;html=1;" edge="1" parent="boundary" source="uc_komplain" target="uc_login"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- Include Login: Pemilik -->
+        <mxCell id="inc_m1" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;" style="endArrow=open;endSize=10;dashed=1;html=1;" edge="1" parent="boundary" source="uc_tambah" target="uc_login"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="inc_m2" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;" style="endArrow=open;endSize=10;dashed=1;html=1;" edge="1" parent="boundary" source="uc_edit" target="uc_login"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="inc_m3" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;" style="endArrow=open;endSize=10;dashed=1;html=1;" edge="1" parent="boundary" source="uc_hapus" target="uc_login"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="inc_m4" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;" style="endArrow=open;endSize=10;dashed=1;html=1;" edge="1" parent="boundary" source="uc_kelola_tagihan" target="uc_login"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="inc_m5" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;" style="endArrow=open;endSize=10;dashed=1;html=1;" edge="1" parent="boundary" source="uc_kelola_komplain" target="uc_login"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
