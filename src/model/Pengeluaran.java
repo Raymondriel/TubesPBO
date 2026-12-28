@@ -11,11 +11,7 @@ public class Pengeluaran {
     private double jumlah;
     private String keterangan;
 
-    public Pengeluaran() {
-    }
-
-    public Pengeluaran(int idPengeluaran, int idUser, Integer idKamar,
-                       String kategori, Date tanggal, double jumlah, String keterangan) {
+    public Pengeluaran(int idPengeluaran, int idUser, Integer idKamar, String kategori, Date tanggal, double jumlah, String keterangan) {
         this.idPengeluaran = idPengeluaran;
         this.idUser = idUser;
         this.idKamar = idKamar;

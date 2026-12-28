@@ -27,7 +27,7 @@ public class FrameRegister extends JFrame {
     private JTextField txtEmail;
     private JPasswordField txtPassword;
     private JTextField txtNoHp;
-    private JTextField txtRole;
+    private JComboBox<String> cbRole;
 
     public FrameRegister(JFrame parentFrame) {
         this.parentFrame = parentFrame;
@@ -44,8 +44,7 @@ public class FrameRegister extends JFrame {
         txtEmail = new JTextField();
         txtPassword = new JPasswordField();
         txtNoHp = new JTextField();
-        txtRole = new JTextField("Penyewa");
-        txtRole.setEditable(false);
+        cbRole = new JComboBox<>(new String[]{"Penyewa"});
 
         JButton btnDaftar = new JButton("Daftar");
         JButton btnBatal = new JButton("Batal");
@@ -62,7 +61,7 @@ public class FrameRegister extends JFrame {
         formPanel.add(new JLabel("No. HP:"));
         formPanel.add(txtNoHp);
         formPanel.add(new JLabel("Role:"));
-        formPanel.add(txtRole);
+        formPanel.add(cbRole);
         formPanel.add(btnBatal);
         formPanel.add(btnDaftar);
 
@@ -74,13 +73,19 @@ public class FrameRegister extends JFrame {
         String email = txtEmail.getText().trim();
         String password = new String(txtPassword.getPassword()).trim();
         String noHp = txtNoHp.getText().trim();
+        String role = (String) cbRole.getSelectedItem();
 
         if (nama.isEmpty() || email.isEmpty() || password.isEmpty() || noHp.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Semua field wajib diisi.", "Validasi", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
-        AkunUser user = new Penyewa(0, nama, email, password, noHp);
+        AkunUser user;
+        if ("Pemilik".equalsIgnoreCase(role)) {
+            user = new PemilikKost(0, nama, email, password, noHp);
+        } else {
+            user = new Penyewa(0, nama, email, password, noHp);
+        }
 
         try {
             dbUser.register(user);

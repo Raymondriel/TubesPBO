@@ -41,14 +41,11 @@ public class FrameKomplain extends JFrame {
 
     private JTable tblKomplain;
     private DefaultTableModel tableModel;
-    private final AkunUser currentUser;
 
-    public FrameKomplain() {
-        this(null);
-    }
+    private final AkunUser user;
 
     public FrameKomplain(AkunUser user) {
-        this.currentUser = user;
+        this.user = user;
         setTitle("Kostopia - Manajemen Komplain");
         setSize(950, 600);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
@@ -74,10 +71,6 @@ public class FrameKomplain extends JFrame {
         JButton btnAjukan = new JButton("Kirim Komplain");
         btnAjukan.addActionListener(e -> ajukanKomplain());
 
-        boolean isPenyewa = (currentUser == null || "Penyewa".equalsIgnoreCase(currentUser.getRole()));
-        boolean isPemilik = (currentUser == null || "Pemilik".equalsIgnoreCase(currentUser.getRole()));
-        btnAjukan.setEnabled(isPenyewa);
-
         panelAjukan.add(new JLabel("Penyewa:"));
         panelAjukan.add(cbPenyewa);
         panelAjukan.add(new JLabel("Judul Keluhan:"));
@@ -97,9 +90,6 @@ public class FrameKomplain extends JFrame {
         JButton btnTanggapi = new JButton("Simpan Tanggapan");
         btnTanggapi.addActionListener(e -> tanggapiKomplain());
 
-        boolean isPemilikTanggapi = (currentUser == null || "Pemilik".equalsIgnoreCase(currentUser.getRole()));
-        btnTanggapi.setEnabled(isPemilikTanggapi);
-
         panelTanggapi.add(new JLabel("ID Komplain:"));
         panelTanggapi.add(txtIdKomplain);
         panelTanggapi.add(new JLabel("Status Komplain:"));
@@ -109,8 +99,8 @@ public class FrameKomplain extends JFrame {
         panelTanggapi.add(new JLabel(""));
         panelTanggapi.add(btnTanggapi);
 
-        topPanel.add(panelAjukan);
-        topPanel.add(panelTanggapi);
+        // Penyewa mengajukan, pemilik menanggapi.
+        topPanel.add((user instanceof Penyewa) ? panelAjukan : panelTanggapi);
         add(topPanel, BorderLayout.NORTH);
     }
 
@@ -136,23 +126,63 @@ public class FrameKomplain extends JFrame {
             }
         });
 
+        JPanel aksi = new JPanel();
+        if (user instanceof Penyewa) {
+            JButton btnUbah = new JButton("Ubah Komplain Terpilih");
+            btnUbah.addActionListener(e -> ubahAtauHapus(false));
+            aksi.add(btnUbah);
+        }
+        JButton btnHapus = new JButton("Hapus Komplain Terpilih");
+        btnHapus.addActionListener(e -> ubahAtauHapus(true));
+        aksi.add(btnHapus);
+        add(aksi, BorderLayout.SOUTH);
+        tblKomplain.getSelectionModel().addListSelectionListener(e -> {
+            int row = tblKomplain.getSelectedRow();
+            if (row >= 0) {
+                txtJudul.setText(tableModel.getValueAt(row, 2).toString());
+                txtDeskripsi.setText(tableModel.getValueAt(row, 3).toString());
+            }
+        });
+
         JScrollPane scrollPane = new JScrollPane(tblKomplain);
         scrollPane.setBorder(BorderFactory.createEmptyBorder(0, 10, 10, 10));
         add(scrollPane, BorderLayout.CENTER);
+    }
+
+    private void ubahAtauHapus(boolean hapus) {
+        int row = tblKomplain.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "Pilih baris komplain pada tabel terlebih dahulu.");
+            return;
+        }
+        int id = (Integer) tableModel.getValueAt(row, 0);
+        try {
+            if (hapus) {
+                if (JOptionPane.showConfirmDialog(this, "Hapus komplain ini?", "Konfirmasi",
+                        JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+                    return;
+                }
+                dbKomplain.hapusKomplain(id);
+            } else if (txtJudul.getText().trim().isEmpty() || txtDeskripsi.getText().trim().isEmpty()
+                    || !dbKomplain.ubahKomplain(id, txtJudul.getText().trim(), txtDeskripsi.getText().trim())) {
+                JOptionPane.showMessageDialog(this, "Isi lengkap; hanya komplain 'Diajukan' yang bisa diubah.");
+                return;
+            }
+            txtJudul.setText("");
+            txtDeskripsi.setText("");
+            loadTableData();
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(this, "Kesalahan database: " + e.getMessage());
+        }
     }
 
     private void loadPenyewa() {
         try {
             cbPenyewa.removeAllItems();
             for (Penyewa p : dbUser.getAllPenyewa()) {
-                cbPenyewa.addItem(p);
-                if (currentUser != null && "Penyewa".equalsIgnoreCase(currentUser.getRole())
-                        && p.getIdUser() == currentUser.getIdUser()) {
-                    cbPenyewa.setSelectedItem(p);
+                if (!(user instanceof Penyewa) || p.getIdUser() == user.getIdUser()) {
+                    cbPenyewa.addItem(p);
                 }
-            }
-            if (currentUser != null && "Penyewa".equalsIgnoreCase(currentUser.getRole())) {
-                cbPenyewa.setEnabled(false);
             }
         } catch (SQLException e) {
             JOptionPane.showMessageDialog(this, "Gagal memuat daftar penyewa: " + e.getMessage(),
@@ -165,6 +195,9 @@ public class FrameKomplain extends JFrame {
             List<Komplain> list = dbKomplain.getAllKomplain();
             tableModel.setRowCount(0);
             for (Komplain k : list) {
+                if (user instanceof Penyewa && k.getPenyewa().getIdUser() != user.getIdUser()) {
+                    continue;
+                }
                 tableModel.addRow(new Object[]{
                     k.getIdKomplain(),
                     k.getPenyewa().getNama(),

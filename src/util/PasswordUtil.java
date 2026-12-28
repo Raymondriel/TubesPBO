@@ -8,21 +8,16 @@ public final class PasswordUtil {
     private PasswordUtil() {
     }
 
-    public static String hash(String password) {
+    /** SHA-256 dalam heksadesimal, sama dengan SHA2(x,256) di MySQL. */
+    public static String hash(String teks) {
         try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] bytes = digest.digest(password.getBytes(StandardCharsets.UTF_8));
-            StringBuilder hash = new StringBuilder();
-            for (byte value : bytes) {
-                String hex = Integer.toHexString(0xff & value);
-                if (hex.length() == 1) {
-                    hash.append('0');
-                }
-                hash.append(hex);
+            StringBuilder hasil = new StringBuilder();
+            for (byte b : MessageDigest.getInstance("SHA-256").digest(teks.getBytes(StandardCharsets.UTF_8))) {
+                hasil.append(String.format("%02x", b));
             }
-            return hash.toString();
+            return hasil.toString();
         } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 tidak tersedia.", e);
+            throw new IllegalStateException(e);
         }
     }
 }

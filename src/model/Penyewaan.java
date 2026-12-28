@@ -3,7 +3,6 @@ package model;
 import exception.KostopiaException;
 import java.sql.Date;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 
 public class Penyewaan {
     private int idPemesanan;
@@ -33,10 +32,7 @@ public class Penyewaan {
 
         LocalDate mulai = tanggalMulai.toLocalDate();
         LocalDate selesai = tanggalSelesai.toLocalDate();
-        long bulan = ChronoUnit.MONTHS.between(mulai, selesai);
-        if (bulan < 1) {
-            throw new KostopiaException("Durasi sewa minimal adalah 1 bulan.");
-        }
+        long bulan = hitungDurasiBulan(mulai, selesai);
 
         this.idPemesanan = idPemesanan;
         this.penyewa = penyewa;
@@ -49,6 +45,18 @@ public class Penyewaan {
         double totalBiaya = kamar.hitungBiayaBulanan() * bulan;
         Date jatuhTempo = Date.valueOf(mulai.plusDays(5));
         this.tagihan = new TagihanSewa(0, idPemesanan, tanggalPesan, jatuhTempo, totalBiaya, "Belum Lunas");
+    }
+
+    /** Minimal 1 bulan; kelebihan hari dihitung satu bulan penuh. */
+    public static long hitungDurasiBulan(LocalDate mulai, LocalDate selesai) throws KostopiaException {
+        if (selesai.isBefore(mulai.plusMonths(1))) {
+            throw new KostopiaException("Durasi sewa minimal adalah 1 bulan.");
+        }
+        long bulan = 1;
+        while (mulai.plusMonths(bulan).isBefore(selesai)) {
+            bulan++;
+        }
+        return bulan;
     }
 
     public int getIdPemesanan() {
@@ -116,16 +124,5 @@ public class Penyewaan {
 
     public void setTagihan(TagihanSewa tagihan) {
         this.tagihan = tagihan;
-    }
-
-    public static long hitungDurasiBulan(LocalDate mulai, LocalDate selesai) throws KostopiaException {
-        if (mulai == null || selesai == null) {
-            throw new KostopiaException("Tanggal mulai dan tanggal selesai harus diisi.");
-        }
-        long bulan = ChronoUnit.MONTHS.between(mulai, selesai);
-        if (bulan < 1) {
-            throw new KostopiaException("Durasi sewa minimal adalah 1 bulan.");
-        }
-        return bulan;
     }
 }

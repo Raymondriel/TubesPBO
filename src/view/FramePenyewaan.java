@@ -60,16 +60,13 @@ public class FramePenyewaan extends JFrame {
 
     private JTable tblTransaksi;
     private DefaultTableModel tableModel;
-    private final AkunUser currentUser;
 
-    public FramePenyewaan() {
-        this(null);
-    }
+    private final AkunUser user;
 
-    public FramePenyewaan(AkunUser user) {
-        this.currentUser = user;
+    public FramePenyewaan(AkunUser user, int idKamarDipilih) {
+        this.user = user;
         setTitle("Kostopia - Transaksi Penyewaan & Pembayaran");
-        setSize(980, 620);
+        setSize(1100, 650);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
         setLayout(new BorderLayout(10, 10));
@@ -78,6 +75,15 @@ public class FramePenyewaan extends JFrame {
         initTablePanel();
         loadComboData();
         loadTableData();
+        pilihKamar(idKamarDipilih);
+    }
+
+    private void pilihKamar(int idKamar) {
+        for (int i = 0; i < cbKamarTersedia.getItemCount(); i++) {
+            if (cbKamarTersedia.getItemAt(i).getIdKamar() == idKamar) {
+                cbKamarTersedia.setSelectedIndex(i);
+            }
+        }
     }
 
     private void initTopPanels() {
@@ -170,6 +176,10 @@ public class FramePenyewaan extends JFrame {
             public void mouseClicked(MouseEvent e) {
                 int row = tblTransaksi.getSelectedRow();
                 if (row >= 0) {
+                    if (tableModel.getValueAt(row, 6) == null) {
+                        txtIdTagihan.setText("");
+                        return;
+                    }
                     txtIdTagihan.setText(tableModel.getValueAt(row, 6).toString());
                     txtTotalTagihan.setText(tableModel.getValueAt(row, 7).toString());
                     txtStatusTagihan.setText(tableModel.getValueAt(row, 8).toString());
@@ -181,20 +191,82 @@ public class FramePenyewaan extends JFrame {
         JScrollPane scrollPane = new JScrollPane(tblTransaksi);
         scrollPane.setBorder(BorderFactory.createEmptyBorder(0, 10, 10, 10));
         add(scrollPane, BorderLayout.CENTER);
+
+        tblTransaksi.getColumnModel().getColumn(7).setCellRenderer(new javax.swing.table.DefaultTableCellRenderer() {
+            @Override
+            protected void setValue(Object nilai) {
+                setText(nilai == null ? "-" : String.format("Rp %,.0f", nilai));
+            }
+        });
+        if (!(user instanceof Penyewa)) {
+            JPanel aksi = new JPanel();
+            tombolAksi(aksi, "Selesaikan Sewa", 0, id -> dbPenyewaan.akhiriSewa(id, "Selesai"));
+            tombolAksi(aksi, "Batalkan Sewa", 0, id -> dbPenyewaan.akhiriSewa(id, "Batal"));
+            tombolAksi(aksi, "Ubah Tgl Selesai", 0, id -> {
+                String t = JOptionPane.showInputDialog(this, "Tanggal selesai baru (YYYY-MM-DD):");
+                if (t != null) {
+                    dbPenyewaan.ubahTanggalSelesai(id, Date.valueOf(t.trim()));
+                }
+            });
+            tombolAksi(aksi, "Hapus Sewa", 0, id -> {
+                if (JOptionPane.showConfirmDialog(this, "Hapus sewa beserta tagihan dan pembayarannya?",
+                        "Konfirmasi", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
+                    dbPenyewaan.hapusSewa(id);
+                }
+            });
+            tombolAksi(aksi, "Buat Tagihan", 0, id -> {
+                String t = JOptionPane.showInputDialog(this, "Total tagihan (Rp):");
+                if (t != null) {
+                    dbPenyewaan.buatTagihan(id, Double.parseDouble(t.trim()));
+                }
+            });
+            tombolAksi(aksi, "Ubah Tagihan", 6, id -> {
+                String t = JOptionPane.showInputDialog(this, "Total tagihan baru (Rp):");
+                if (t != null) {
+                    dbPenyewaan.ubahTagihan(id, Double.parseDouble(t.trim()));
+                }
+            });
+            tombolAksi(aksi, "Hapus Tagihan", 6, id -> dbPenyewaan.hapusTagihan(id));
+            add(aksi, BorderLayout.SOUTH);
+        }
+    }
+
+    private interface Aksi {
+        void jalankan(int id) throws SQLException, KostopiaException;
+    }
+
+    private void tombolAksi(JPanel panel, String teks, int kolomId, Aksi aksi) {
+        JButton b = new JButton(teks);
+        b.addActionListener(e -> {
+            int row = tblTransaksi.getSelectedRow();
+            Object id = row < 0 ? null : tableModel.getValueAt(row, kolomId);
+            if (id == null) {
+                JOptionPane.showMessageDialog(this, "Pilih baris yang sesuai pada tabel.");
+                return;
+            }
+            try {
+                aksi.jalankan((Integer) id);
+                loadComboData();
+                loadTableData();
+            } catch (KostopiaException ex) {
+                JOptionPane.showMessageDialog(this, ex.getMessage(), "Aturan Bisnis", JOptionPane.WARNING_MESSAGE);
+            } catch (IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(this, "Periksa isian (angka, atau tanggal YYYY-MM-DD).");
+            } catch (SQLException ex) {
+                JOptionPane.showMessageDialog(this, "Kesalahan database: " + ex.getMessage());
+            }
+        });
+        panel.add(b);
     }
 
     private void loadComboData() {
         try {
             cbPenyewa.removeAllItems();
             for (Penyewa p : dbUser.getAllPenyewa()) {
-                cbPenyewa.addItem(p);
-                if (currentUser != null && "Penyewa".equalsIgnoreCase(currentUser.getRole())
-                        && p.getIdUser() == currentUser.getIdUser()) {
-                    cbPenyewa.setSelectedItem(p);
+                // Penyewa hanya boleh menyewa atas namanya sendiri.
+                if (!(user instanceof Penyewa) || p.getIdUser() == user.getIdUser()) {
+                    cbPenyewa.addItem(p);
                 }
-            }
-            if (currentUser != null && "Penyewa".equalsIgnoreCase(currentUser.getRole())) {
-                cbPenyewa.setEnabled(false);
             }
 
             cbKamarTersedia.removeAllItems();
@@ -209,7 +281,9 @@ public class FramePenyewaan extends JFrame {
 
     private void loadTableData() {
         try {
-            List<Object[]> rows = dbPenyewaan.getDaftarPenyewaanDanTagihan();
+            List<Object[]> rows = (user instanceof Penyewa)
+                ? dbPenyewaan.getDaftarPenyewaanDanTagihan(user.getIdUser())
+                : dbPenyewaan.getDaftarPenyewaanDanTagihan();
             tableModel.setRowCount(0);
             for (Object[] r : rows) {
                 tableModel.addRow(r);

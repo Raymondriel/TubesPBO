@@ -1,6 +1,7 @@
 package view;
 
 import model.AkunUser;
+import model.Penyewa;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -23,7 +24,7 @@ public class MainKostopia extends JFrame {
         this.currentUser = user;
 
         setTitle("Kostopia - Sistem Manajemen Kost (" + user.getRole() + ")");
-        setSize(520, 440);
+        setSize(520, user instanceof Penyewa ? 440 : 680);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
         setLayout(new BorderLayout(10, 10));
@@ -49,7 +50,7 @@ public class MainKostopia extends JFrame {
         headerPanel.add(lblUser);
         add(headerPanel, BorderLayout.NORTH);
 
-        JPanel menuPanel = new JPanel(new GridLayout(5, 1, 10, 10));
+        JPanel menuPanel = new JPanel(new GridLayout(0, 1, 10, 10));
         menuPanel.setBorder(BorderFactory.createEmptyBorder(20, 60, 20, 60));
 
         JButton btnKamar = new JButton("1. Manajemen Kamar");
@@ -65,23 +66,44 @@ public class MainKostopia extends JFrame {
         btnLogout.setFont(btnFont);
         btnKeluar.setFont(btnFont);
 
-        btnKamar.addActionListener(e -> new FrameKamar(currentUser).setVisible(true));
-        btnPenyewaan.addActionListener(e -> new FramePenyewaan(currentUser).setVisible(true));
-        btnKomplain.addActionListener(e -> new FrameKomplain(currentUser).setVisible(true));
+        if (user instanceof Penyewa) {
+            btnKamar.setText("1. Lihat & Sewa Kamar");
+            btnPenyewaan.setText("2. Sewa & Tagihan Saya");
+            btnKomplain.setText("3. Komplain Saya");
+            btnKamar.addActionListener(e -> new FrameKatalog(user).setVisible(true));
+        } else {
+            btnKamar.addActionListener(e -> new FrameKamar().setVisible(true));
+        }
+        btnPenyewaan.addActionListener(e -> new FramePenyewaan(user, 0).setVisible(true));
+        btnKomplain.addActionListener(e -> new FrameKomplain(user).setVisible(true));
         btnLogout.addActionListener(e -> prosesLogout());
         btnKeluar.addActionListener(e -> System.exit(0));
 
         menuPanel.add(btnKamar);
         menuPanel.add(btnPenyewaan);
         menuPanel.add(btnKomplain);
+        if (!(user instanceof Penyewa)) {
+            menu(menuPanel, "4. Riwayat Pembayaran", () -> new FramePembayaran().setVisible(true));
+            menu(menuPanel, "5. Biaya Operasional", () -> new FramePengeluaran(user).setVisible(true));
+            menu(menuPanel, "6. Laporan Laba Rugi", () -> new FrameLaporan().setVisible(true));
+            menu(menuPanel, "7. Kategori Kamar", () -> new FrameKategori().setVisible(true));
+            menu(menuPanel, "8. Data User", () -> new FrameUser(user).setVisible(true));
+        }
         menuPanel.add(btnLogout);
         menuPanel.add(btnKeluar);
         add(menuPanel, BorderLayout.CENTER);
 
-        JLabel lblFooter = new JLabel("Hak Akses: " + user.getHakAkses(), SwingConstants.CENTER);
+        JLabel lblFooter = new JLabel("<html><div style='width:380px;text-align:center'>Hak Akses: " + user.getHakAkses() + "</div></html>", SwingConstants.CENTER);
         lblFooter.setBorder(BorderFactory.createEmptyBorder(0, 10, 10, 10));
         lblFooter.setFont(new Font("SansSerif", Font.ITALIC, 10));
         add(lblFooter, BorderLayout.SOUTH);
+    }
+
+    private void menu(JPanel panel, String teks, Runnable aksi) {
+        JButton b = new JButton(teks);
+        b.setFont(new Font("SansSerif", Font.BOLD, 14));
+        b.addActionListener(e -> aksi.run());
+        panel.add(b);
     }
 
     private void prosesLogout() {
@@ -89,8 +111,10 @@ public class MainKostopia extends JFrame {
             "Yakin ingin logout dari akun " + currentUser.getNama() + "?",
             "Konfirmasi Logout", JOptionPane.YES_NO_OPTION);
         if (confirm == JOptionPane.YES_OPTION) {
+            for (java.awt.Window w : java.awt.Window.getWindows()) {
+                w.dispose();
+            }
             new FrameLogin().setVisible(true);
-            dispose();
         }
     }
 
