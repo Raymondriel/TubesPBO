@@ -117,4 +117,15 @@ public class Penyewaan {
     public void setTagihan(TagihanSewa tagihan) {
         this.tagihan = tagihan;
     }
+
+    public static long hitungDurasiBulan(LocalDate mulai, LocalDate selesai) throws KostopiaException {
+        if (mulai == null || selesai == null) {
+            throw new KostopiaException("Tanggal mulai dan tanggal selesai harus diisi.");
+        }
+        long bulan = ChronoUnit.MONTHS.between(mulai, selesai);
+        if (bulan < 1) {
+            throw new KostopiaException("Durasi sewa minimal adalah 1 bulan.");
+        }
+        return bulan;
+    }
 }
