@@ -6,6 +6,9 @@ import dao.DbUser;
 import exception.KostopiaException;
 import model.AkunUser;
 import model.KamarBase;
+import model.FasilitasTambahan;
+import model.KamarReguler;
+import model.KamarVIP;
 import model.Pembayaran;
 import model.Penyewa;
 import model.Penyewaan;
@@ -16,6 +19,7 @@ import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JCheckBox;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -41,7 +45,11 @@ import java.nio.file.StandardCopyOption;
 import java.sql.Date;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 public class FramePenyewaan extends JFrame {
     private final DbPenyewaan dbPenyewaan = new DbPenyewaan();
@@ -52,6 +60,9 @@ public class FramePenyewaan extends JFrame {
     private JComboBox<KamarBase> cbKamarTersedia;
     private JTextField txtTglMulai;
     private JTextField txtTglSelesai;
+    private final Map<FasilitasTambahan, JCheckBox> pilihanFasilitas =
+        new EnumMap<>(FasilitasTambahan.class);
+    private JTextField txtTotalPreview;
 
     private JTextField txtIdTagihan;
     private JTextField txtTotalTagihan;
@@ -86,34 +97,63 @@ public class FramePenyewaan extends JFrame {
                 cbKamarTersedia.setSelectedIndex(i);
             }
         }
+        updatePilihanFasilitasVip();
+        updateTotalPreview();
     }
 
     private void initTopPanels() {
         JPanel topContainer = new JPanel(new GridLayout(1, 2, 10, 10));
         topContainer.setBorder(BorderFactory.createEmptyBorder(10, 10, 0, 10));
 
-        JPanel panelSewa = new JPanel(new GridLayout(5, 2, 6, 6));
+        boolean isPenyewa = user instanceof Penyewa;
+        JPanel panelSewa = new JPanel(new BorderLayout(6, 6));
         panelSewa.setBorder(BorderFactory.createTitledBorder("Buat Penyewaan Baru"));
 
         cbPenyewa = new JComboBox<>();
         cbKamarTersedia = new JComboBox<>();
+        cbKamarTersedia.addActionListener(e -> updateTotalPreview());
         txtTglMulai = new JTextField(LocalDate.now().toString());
         txtTglSelesai = new JTextField(LocalDate.now().plusMonths(1).toString());
         JButton btnBuatSewa = new JButton("Proses Penyewaan");
         btnBuatSewa.addActionListener(e -> buatPenyewaan());
 
-        panelSewa.add(new JLabel("Pilih Penyewa:"));
-        panelSewa.add(cbPenyewa);
-        panelSewa.add(new JLabel("Pilih Kamar Tersedia:"));
-        panelSewa.add(cbKamarTersedia);
-        panelSewa.add(new JLabel("Tanggal Mulai (YYYY-MM-DD):"));
-        panelSewa.add(txtTglMulai);
-        panelSewa.add(new JLabel("Tanggal Selesai (YYYY-MM-DD):"));
-        panelSewa.add(txtTglSelesai);
-        panelSewa.add(new JLabel(""));
-        panelSewa.add(btnBuatSewa);
+        JPanel formSewa = new JPanel(new GridLayout(4, 2, 6, 6));
+        formSewa.add(new JLabel("Pilih Penyewa:"));
+        formSewa.add(cbPenyewa);
+        formSewa.add(new JLabel("Pilih Kamar Tersedia:"));
+        formSewa.add(cbKamarTersedia);
+        formSewa.add(new JLabel("Tanggal Mulai (YYYY-MM-DD):"));
+        formSewa.add(txtTglMulai);
+        formSewa.add(new JLabel("Tanggal Selesai (YYYY-MM-DD):"));
+        formSewa.add(txtTglSelesai);
+        panelSewa.add(formSewa, BorderLayout.NORTH);
 
-        boolean isPenyewa = user instanceof Penyewa;
+        if (isPenyewa) {
+            JPanel fasilitasPanel = new JPanel(new GridLayout(2, 3, 4, 2));
+            fasilitasPanel.setBorder(BorderFactory.createTitledBorder("Fasilitas Tambahan"));
+            for (FasilitasTambahan fasilitas : FasilitasTambahan.values()) {
+                JCheckBox pilihan = new JCheckBox(
+                    fasilitas.getNama() + " - Rp " + String.format("%,.0f", fasilitas.getHargaBulanan()) + " / bulan");
+                pilihan.addActionListener(e -> updateTotalPreview());
+                pilihanFasilitas.put(fasilitas, pilihan);
+                fasilitasPanel.add(pilihan);
+            }
+            txtTotalPreview = new JTextField();
+            txtTotalPreview.setEditable(false);
+
+            JPanel bawahSewa = new JPanel(new GridLayout(1, 2, 6, 6));
+            JPanel totalPanel = new JPanel(new BorderLayout(4, 2));
+            totalPanel.add(new JLabel("Total per Bulan:"), BorderLayout.NORTH);
+            totalPanel.add(txtTotalPreview, BorderLayout.CENTER);
+            bawahSewa.add(totalPanel);
+            bawahSewa.add(btnBuatSewa);
+
+            panelSewa.add(fasilitasPanel, BorderLayout.CENTER);
+            panelSewa.add(bawahSewa, BorderLayout.SOUTH);
+        } else {
+            panelSewa.add(btnBuatSewa, BorderLayout.SOUTH);
+        }
+
         JPanel panelBayar = new JPanel(new GridLayout(isPenyewa ? 7 : 2, 2, 6, 6));
         panelBayar.setBorder(BorderFactory.createTitledBorder(
             isPenyewa ? "Pembayaran Tagihan" : "Bukti Pembayaran"
@@ -174,7 +214,7 @@ public class FramePenyewaan extends JFrame {
         String[] cols = {
             "ID Sewa", "Penyewa", "No Kamar", "Tgl Mulai", "Tgl Selesai",
             "Status Sewa", "ID Tagihan", "Total Tagihan", "Status Tagihan",
-            "Tgl Tagihan", "Jatuh Tempo", "Bukti Pembayaran"
+            "Tgl Tagihan", "Jatuh Tempo", "Fasilitas Tambahan", "Bukti Pembayaran"
         };
         tableModel = new DefaultTableModel(cols, 0) {
             @Override
@@ -184,7 +224,7 @@ public class FramePenyewaan extends JFrame {
         };
         tblTransaksi = new JTable(tableModel);
         if (user instanceof Penyewa) {
-            tblTransaksi.removeColumn(tblTransaksi.getColumnModel().getColumn(11));
+            tblTransaksi.removeColumn(tblTransaksi.getColumnModel().getColumn(12));
         }
         tblTransaksi.addMouseListener(new MouseAdapter() {
             @Override
@@ -204,7 +244,7 @@ public class FramePenyewaan extends JFrame {
                     txtTotalTagihan.setText(formatNominalRupiah(totalTagihan));
                     txtStatusTagihan.setText(tableModel.getValueAt(row, 8).toString());
                     txtJumlahBayar.setText(formatNominalRupiah(totalTagihan));
-                    Object bukti = tableModel.getValueAt(row, 11);
+                    Object bukti = tableModel.getValueAt(row, 12);
                     txtBuktiBayar.setText(bukti == null ? "" : bukti.toString());
                 }
             }
@@ -330,6 +370,49 @@ public class FramePenyewaan extends JFrame {
         }
     }
 
+    private void updateTotalPreview() {
+        if (txtTotalPreview == null) {
+            return;
+        }
+        KamarBase kamar = (KamarBase) cbKamarTersedia.getSelectedItem();
+        if (kamar == null) {
+            txtTotalPreview.setText("");
+            return;
+        }
+        updatePilihanFasilitasVip();
+        boolean vip = kamar instanceof KamarVIP;
+        Set<FasilitasTambahan> terpilih = EnumSet.noneOf(FasilitasTambahan.class);
+        for (Map.Entry<FasilitasTambahan, JCheckBox> entry : pilihanFasilitas.entrySet()) {
+            if (entry.getValue().isSelected()) {
+                terpilih.add(entry.getKey());
+            }
+        }
+        String daftar = FasilitasTambahan.keDaftar(terpilih);
+        double total = (vip ? KamarVIP.HARGA_DASAR : KamarReguler.HARGA_DASAR)
+            + FasilitasTambahan.hitungBiayaBulanan(daftar, vip);
+        txtTotalPreview.setText(String.format("Rp %,.0f / bulan", total));
+    }
+
+    private void updatePilihanFasilitasVip() {
+        if (cbKamarTersedia == null) {
+            return;
+        }
+        KamarBase kamar = (KamarBase) cbKamarTersedia.getSelectedItem();
+        boolean vip = kamar instanceof KamarVIP;
+        for (Map.Entry<FasilitasTambahan, JCheckBox> entry : pilihanFasilitas.entrySet()) {
+            JCheckBox pilihan = entry.getValue();
+            if (vip && entry.getKey().isTermasukVip()) {
+                pilihan.setSelected(false);
+                pilihan.setEnabled(false);
+                pilihan.setText(entry.getKey().getNama() + " - Sudah termasuk VIP");
+            } else {
+                pilihan.setEnabled(true);
+                pilihan.setText(entry.getKey().getNama() + " - Rp "
+                    + String.format("%,.0f", entry.getKey().getHargaBulanan()) + " / bulan");
+            }
+        }
+    }
+
     private void buatPenyewaan() {
         try {
             Penyewa penyewa = (Penyewa) cbPenyewa.getSelectedItem();
@@ -342,7 +425,26 @@ public class FramePenyewaan extends JFrame {
             Date tglMulai = Date.valueOf(txtTglMulai.getText().trim());
             Date tglSelesai = Date.valueOf(txtTglSelesai.getText().trim());
 
-            Penyewaan penyewaan = new Penyewaan(0, penyewa, kamar, tglPesan, tglMulai, tglSelesai, "Aktif");
+            String fasilitasPilihan = "";
+            if (user instanceof Penyewa) {
+                Set<FasilitasTambahan> terpilih = EnumSet.noneOf(FasilitasTambahan.class);
+                for (Map.Entry<FasilitasTambahan, JCheckBox> entry : pilihanFasilitas.entrySet()) {
+                    if (entry.getValue().isSelected()) {
+                        terpilih.add(entry.getKey());
+                    }
+                }
+                fasilitasPilihan = FasilitasTambahan.keDaftar(terpilih);
+
+                boolean vip = kamar instanceof model.KamarVIP;
+                kamar = vip
+                    ? new KamarVIP(kamar.getIdKamar(), kamar.getPemilik(), kamar.getKategori(),
+                        kamar.getNomorKamar(), kamar.getStatusKamar(), fasilitasPilihan)
+                    : new KamarReguler(kamar.getIdKamar(), kamar.getPemilik(), kamar.getKategori(),
+                        kamar.getNomorKamar(), kamar.getStatusKamar(), fasilitasPilihan);
+            }
+
+            Penyewaan penyewaan = new Penyewaan(0, penyewa, kamar, tglPesan, tglMulai, tglSelesai,
+                "Aktif");
             dbPenyewaan.buatPenyewaan(penyewaan);
 
             JOptionPane.showMessageDialog(this,

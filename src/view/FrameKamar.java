@@ -109,7 +109,7 @@ public class FrameKamar extends JFrame {
         JPanel daftarFasilitas = new JPanel(new GridLayout(0, 1, 2, 2));
         for (FasilitasTambahan fasilitas : FasilitasTambahan.values()) {
             JCheckBox pilihan = new JCheckBox(fasilitas.getNama());
-            pilihan.addActionListener(e -> updateTotalBulanan());
+            pilihan.setEnabled(false);
             pilihanFasilitas.put(fasilitas, pilihan);
 
             JPanel barisFasilitas = new JPanel(new BorderLayout(8, 0));
@@ -121,7 +121,8 @@ public class FrameKamar extends JFrame {
         }
 
         JPanel fasilitasPanel = new JPanel(new BorderLayout(8, 4));
-        fasilitasPanel.setBorder(BorderFactory.createTitledBorder("Fasilitas Tambahan"));
+        fasilitasPanel.setBorder(BorderFactory.createTitledBorder(
+            "Fasilitas Tambahan (dipilih oleh penyewa saat menyewa)"));
         lblFasilitasDasar = new JLabel();
         fasilitasPanel.add(lblFasilitasDasar, BorderLayout.NORTH);
         fasilitasPanel.add(daftarFasilitas, BorderLayout.CENTER);
@@ -237,13 +238,7 @@ public class FrameKamar extends JFrame {
         KategoriKamar kategori = (KategoriKamar) cbKategori.getSelectedItem();
         String nomor = txtNomorKamar.getText().trim();
         String status = (String) cbStatus.getSelectedItem();
-        Set<FasilitasTambahan> terpilih = EnumSet.noneOf(FasilitasTambahan.class);
-        for (Map.Entry<FasilitasTambahan, JCheckBox> entry : pilihanFasilitas.entrySet()) {
-            if (entry.getValue().isSelected()) {
-                terpilih.add(entry.getKey());
-            }
-        }
-        String fasilitas = FasilitasTambahan.keDaftar(terpilih);
+        String fasilitas = "";
 
         if (kategori != null && "VIP".equalsIgnoreCase(kategori.getNamaKategori())) {
             return new KamarVIP(idKamar, pemilik, kategori, nomor, status, fasilitas);

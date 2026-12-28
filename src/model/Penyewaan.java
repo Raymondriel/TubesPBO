@@ -118,6 +118,7 @@ public class Penyewaan {
         this.statusPemesanan = statusPemesanan;
     }
 
+
     public TagihanSewa getTagihan() {
         return tagihan;
     }

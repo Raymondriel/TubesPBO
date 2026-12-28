@@ -24,7 +24,6 @@ public class DbPenyewaan {
         try {
             conn = DatabaseConnection.getConnection();
             conn.setAutoCommit(false);
-
             String sqlSewa = "INSERT INTO penyewaan (id_user, id_kamar, tanggal_pesan, tanggal_mulai, tanggal_selesai, status_pemesanan) " +
                              "VALUES (?, ?, ?, ?, ?, ?)";
             psSewa = conn.prepareStatement(sqlSewa, Statement.RETURN_GENERATED_KEYS);
@@ -56,9 +55,10 @@ public class DbPenyewaan {
             psTagihan.setString(5, tagihan.getStatusTagihan());
             psTagihan.executeUpdate();
 
-            String sqlKamar = "UPDATE kamar SET status_kamar = 'Terisi' WHERE id_kamar = ?";
+            String sqlKamar = "UPDATE kamar SET status_kamar = 'Terisi', fasilitas = ? WHERE id_kamar = ?";
             psKamar = conn.prepareStatement(sqlKamar);
-            psKamar.setInt(1, penyewaan.getKamar().getIdKamar());
+            psKamar.setString(1, penyewaan.getKamar().getFasilitas());
+            psKamar.setInt(2, penyewaan.getKamar().getIdKamar());
             psKamar.executeUpdate();
 
             conn.commit();
@@ -187,7 +187,7 @@ public class DbPenyewaan {
         String sql = "SELECT p.id_pemesanan, u.nama AS nama_penyewa, k.nomor_kamar, " +
                      "p.tanggal_mulai, p.tanggal_selesai, p.status_pemesanan, " +
                      "t.id_tagihan, t.total_tagihan, t.status_tagihan, t.tanggal_tagihan, t.jatuh_tempo, " +
-                     "pb.bukti_pembayaran " +
+                     "k.fasilitas AS fasilitas_tambahan, pb.bukti_pembayaran " +
                      "FROM penyewaan p " +
                      "JOIN user u ON p.id_user = u.id_user " +
                      "JOIN kamar k ON p.id_kamar = k.id_kamar " +
@@ -196,24 +196,26 @@ public class DbPenyewaan {
                      "AND pb.id_pembayaran = (SELECT MAX(pb2.id_pembayaran) FROM pembayaran pb2 " +
                      "WHERE pb2.id_tagihan = t.id_tagihan) " +
                      "ORDER BY p.id_pemesanan DESC";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            try (PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                rows.add(new Object[]{
-                    rs.getInt("id_pemesanan"),
-                    rs.getString("nama_penyewa"),
-                    rs.getString("nomor_kamar"),
-                    rs.getDate("tanggal_mulai"),
-                    rs.getDate("tanggal_selesai"),
-                    rs.getString("status_pemesanan"),
-                    rs.getObject("id_tagihan"),
-                    rs.getObject("total_tagihan"),
-                    rs.getString("status_tagihan"),
-                    rs.getDate("tanggal_tagihan"),
-                    rs.getDate("jatuh_tempo"),
-                    rs.getString("bukti_pembayaran")
-                });
+                while (rs.next()) {
+                    rows.add(new Object[]{
+                        rs.getInt("id_pemesanan"),
+                        rs.getString("nama_penyewa"),
+                        rs.getString("nomor_kamar"),
+                        rs.getDate("tanggal_mulai"),
+                        rs.getDate("tanggal_selesai"),
+                        rs.getString("status_pemesanan"),
+                        rs.getObject("id_tagihan"),
+                        rs.getObject("total_tagihan"),
+                        rs.getString("status_tagihan"),
+                        rs.getDate("tanggal_tagihan"),
+                        rs.getDate("jatuh_tempo"),
+                        rs.getString("fasilitas_tambahan"),
+                        rs.getString("bukti_pembayaran")
+                    });
+                }
             }
         }
         return rows;
@@ -241,6 +243,7 @@ public class DbPenyewaan {
         return hasil;
     }
 
+
     /** Status akhir 'Selesai' atau 'Batal'; kamar kembali Tersedia. */
     public void akhiriSewa(int idPemesanan, String status) throws SQLException, KostopiaException {
         try (Connection conn = DatabaseConnection.getConnection()) {
@@ -251,7 +254,7 @@ public class DbPenyewaan {
                     conn.rollback();
                     throw new KostopiaException("Hanya sewa berstatus Aktif yang bisa diakhiri.");
                 }
-                Db.jalankan(conn, "UPDATE kamar SET status_kamar = 'Tersedia' WHERE id_kamar = "
+                Db.jalankan(conn, "UPDATE kamar SET status_kamar = 'Tersedia', fasilitas = '' WHERE id_kamar = "
                     + "(SELECT id_kamar FROM penyewaan WHERE id_pemesanan = ?)", idPemesanan);
                 conn.commit();
             } catch (SQLException e) {
