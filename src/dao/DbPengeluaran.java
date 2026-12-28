@@ -29,21 +29,21 @@ public class DbPengeluaran implements ICrud<Pengeluaran> {
     }
 
     @Override
-    public void tambah(Pengeluaran p) throws SQLException, KostopiaException {
+    public void tambah(Pengeluaran p) throws SQLException {
         Db.jalankan("INSERT INTO pengeluaran (id_user, id_kamar, kategori_pengeluaran, tanggal_pengeluaran, jumlah, keterangan) "
             + "VALUES (?, ?, ?, ?, ?, ?)",
             p.getIdUser(), p.getIdKamar(), p.getKategori(), p.getTanggal(), p.getJumlah(), p.getKeterangan());
     }
 
     @Override
-    public void ubah(Pengeluaran p) throws SQLException, KostopiaException {
+    public void ubah(Pengeluaran p) throws SQLException {
         Db.jalankan("UPDATE pengeluaran SET id_kamar = ?, kategori_pengeluaran = ?, tanggal_pengeluaran = ?, "
             + "jumlah = ?, keterangan = ? WHERE id_pengeluaran = ?",
             p.getIdKamar(), p.getKategori(), p.getTanggal(), p.getJumlah(), p.getKeterangan(), p.getIdPengeluaran());
     }
 
     @Override
-    public void hapus(int id) throws SQLException, KostopiaException {
+    public void hapus(int id) throws SQLException {
         Db.jalankan("DELETE FROM pengeluaran WHERE id_pengeluaran = ?", id);
     }
 

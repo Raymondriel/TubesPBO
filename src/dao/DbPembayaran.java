@@ -37,47 +37,18 @@ public class DbPembayaran implements ICrud<Pembayaran> {
             p.getTanggalBayar(), p.getMetodePembayaran(), p.getBuktiPembayaran(), p.getIdPembayaran());
     }
 
+    /** Menghapus pembayaran mengembalikan tagihan menjadi Belum Lunas. */
     @Override
     public void hapus(int id) throws SQLException {
         try (Connection conn = DatabaseConnection.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                Integer idTagihan = null;
-                try (PreparedStatement ps = conn.prepareStatement(
-                        "SELECT id_tagihan FROM pembayaran WHERE id_pembayaran = ?")) {
-                    ps.setInt(1, id);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (rs.next()) {
-                            idTagihan = rs.getInt(1);
-                        }
-                    }
-                }
-                if (idTagihan == null) {
-                    conn.commit();
-                    return;
-                }
-
-                try (PreparedStatement ps = conn.prepareStatement(
-                        "SELECT id_tagihan FROM tagihan WHERE id_tagihan = ? FOR UPDATE")) {
-                    ps.setInt(1, idTagihan);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (!rs.next()) {
-                            throw new SQLException("Tagihan terkait pembayaran tidak ditemukan.");
-                        }
-                    }
-                }
+                Db.jalankan(conn, "UPDATE tagihan SET status_tagihan = 'Belum Lunas' WHERE id_tagihan = "
+                    + "(SELECT id_tagihan FROM pembayaran WHERE id_pembayaran = ?)", id);
                 Db.jalankan(conn, "DELETE FROM pembayaran WHERE id_pembayaran = ?", id);
-                Db.jalankan(conn, "UPDATE tagihan SET status_tagihan = CASE "
-                    + "WHEN COALESCE((SELECT SUM(jumlah_bayar) FROM pembayaran WHERE id_tagihan = ?), 0) "
-                    + ">= total_tagihan THEN 'Lunas' ELSE 'Belum Lunas' END WHERE id_tagihan = ?",
-                    idTagihan, idTagihan);
                 conn.commit();
             } catch (SQLException e) {
-                try {
-                    conn.rollback();
-                } catch (SQLException rollbackError) {
-                    e.addSuppressed(rollbackError);
-                }
+                conn.rollback();
                 throw e;
             }
         }
