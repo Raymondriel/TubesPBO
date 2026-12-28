@@ -73,7 +73,7 @@ public class FrameLogin extends JFrame {
 
         add(formPanel, BorderLayout.CENTER);
 
-        JLabel lblHint = new JLabel("Demo: budi@kostopia.com / pemilik123  |  ani@gmail.com / penyewa123", SwingConstants.CENTER);
+        JLabel lblHint = new JLabel("Belum punya akun? Klik Daftar Akun.", SwingConstants.CENTER);
         lblHint.setFont(new Font("SansSerif", Font.ITALIC, 10));
         lblHint.setBorder(BorderFactory.createEmptyBorder(0, 5, 10, 5));
         add(lblHint, BorderLayout.SOUTH);

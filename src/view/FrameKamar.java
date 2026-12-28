@@ -1,8 +1,8 @@
 package view;
 
+import exception.KostopiaException;
 import dao.DbKamar;
 import dao.DbUser;
-import model.AkunUser;
 import model.KamarBase;
 import model.KamarReguler;
 import model.KamarVIP;
@@ -43,15 +43,9 @@ public class FrameKamar extends JFrame {
 
     private JTable tblKamar;
     private DefaultTableModel tableModel;
-    private final AkunUser currentUser;
 
     public FrameKamar() {
-        this(null);
-    }
-
-    public FrameKamar(AkunUser user) {
-        this.currentUser = user;
-        setTitle("Kostopia - Manajemen Kamar");
+        setTitle("Kostopia");
         setSize(950, 600);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
@@ -117,11 +111,6 @@ public class FrameKamar extends JFrame {
         btnCariKeyword.addActionListener(e -> cariByKeyword());
         btnCariHarga.addActionListener(e -> cariByMaxHarga());
         btnTampilSemua.addActionListener(e -> loadTableData(null));
-
-        boolean isPemilik = (currentUser == null || "Pemilik".equalsIgnoreCase(currentUser.getRole()));
-        btnTambah.setEnabled(isPemilik);
-        btnUbah.setEnabled(isPemilik);
-        btnHapus.setEnabled(isPemilik);
 
         buttonPanel.add(btnTambah);
         buttonPanel.add(btnUbah);
@@ -231,6 +220,8 @@ public class FrameKamar extends JFrame {
             loadTableData(null);
         } catch (NumberFormatException e) {
             JOptionPane.showMessageDialog(this, "Harga harus berupa angka yang valid.", "Validasi", JOptionPane.WARNING_MESSAGE);
+        } catch (KostopiaException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Aturan Bisnis", JOptionPane.WARNING_MESSAGE);
         } catch (SQLException e) {
             JOptionPane.showMessageDialog(this, "Gagal menambah kamar: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
@@ -250,6 +241,8 @@ public class FrameKamar extends JFrame {
             loadTableData(null);
         } catch (NumberFormatException e) {
             JOptionPane.showMessageDialog(this, "Harga harus berupa angka yang valid.", "Validasi", JOptionPane.WARNING_MESSAGE);
+        } catch (KostopiaException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Aturan Bisnis", JOptionPane.WARNING_MESSAGE);
         } catch (SQLException e) {
             JOptionPane.showMessageDialog(this, "Gagal mengubah kamar: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
@@ -270,6 +263,8 @@ public class FrameKamar extends JFrame {
                 JOptionPane.showMessageDialog(this, "Kamar berhasil dihapus.");
                 resetForm();
                 loadTableData(null);
+            } catch (KostopiaException e) {
+                JOptionPane.showMessageDialog(this, e.getMessage(), "Aturan Bisnis", JOptionPane.WARNING_MESSAGE);
             } catch (SQLException e) {
                 JOptionPane.showMessageDialog(this, "Gagal menghapus kamar: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
             }

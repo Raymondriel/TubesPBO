@@ -44,7 +44,7 @@ public class FrameRegister extends JFrame {
         txtEmail = new JTextField();
         txtPassword = new JPasswordField();
         txtNoHp = new JTextField();
-        cbRole = new JComboBox<>(new String[]{"Penyewa", "Pemilik"});
+        cbRole = new JComboBox<>(new String[]{"Penyewa"});
 
         JButton btnDaftar = new JButton("Daftar");
         JButton btnBatal = new JButton("Batal");
