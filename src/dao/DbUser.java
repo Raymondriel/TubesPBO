@@ -4,6 +4,8 @@ import exception.KostopiaException;
 import model.AkunUser;
 import model.PemilikKost;
 import model.Penyewa;
+import util.PasswordUtil;
+import contracts.ICrud;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -11,14 +13,54 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
-public class DbUser {
+public class DbUser implements ICrud<AkunUser> {
+
+    @Override
+    public List<AkunUser> getAll() throws SQLException {
+        List<AkunUser> list = new ArrayList<>();
+        list.addAll(getAllPemilik());
+        list.addAll(getAllPenyewa());
+        return list;
+    }
+
+    @Override
+    public void tambah(AkunUser user) throws KostopiaException, SQLException {
+        register(user);
+    }
+
+    /** Password kosong berarti tidak diganti. Role tidak diubah. */
+    @Override
+    public void ubah(AkunUser u) throws KostopiaException, SQLException {
+        try {
+            Db.jalankan("UPDATE user SET nama = ?, email = ?, no_hp = ? WHERE id_user = ?",
+                u.getNama(), u.getEmail(), u.getNoHp(), u.getIdUser());
+        } catch (SQLException e) {
+            throw new KostopiaException("Gagal mengubah. Email mungkin sudah dipakai.", e);
+        }
+        if (!u.getPassword().isEmpty()) {
+            Db.jalankan("UPDATE user SET password = ? WHERE id_user = ?",
+                PasswordUtil.hash(u.getPassword()), u.getIdUser());
+        }
+    }
+
+    @Override
+    public void hapus(int id) throws KostopiaException {
+        try {
+            if (Db.jalankan("DELETE FROM user WHERE id_user = ?", id) == 0) {
+                throw new KostopiaException("Akun yang sedang dipakai tidak bisa dihapus.");
+            }
+        } catch (SQLException e) {
+            throw new KostopiaException("User tidak bisa dihapus karena punya kamar, sewa, atau pengeluaran.", e);
+        }
+    }
+
 
     public AkunUser login(String email, String password) throws KostopiaException, SQLException {
         String sql = "SELECT * FROM user WHERE email = ? AND password = ?";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, email);
-            ps.setString(2, password);
+            ps.setString(2, PasswordUtil.hash(password));
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     String role = rs.getString("role");
@@ -60,7 +102,7 @@ public class DbUser {
             try (PreparedStatement psInsert = conn.prepareStatement(insertSql)) {
                 psInsert.setString(1, user.getNama());
                 psInsert.setString(2, user.getEmail());
-                psInsert.setString(3, user.getPassword());
+                psInsert.setString(3, PasswordUtil.hash(user.getPassword()));
                 psInsert.setString(4, user.getNoHp());
                 psInsert.setString(5, user.getRole());
                 psInsert.executeUpdate();

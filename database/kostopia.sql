@@ -1,4 +1,6 @@
-CREATE DATABASE IF NOT EXISTS kostopia;
+-- PERHATIAN: script ini menghapus database lama lalu membuatnya ulang.
+DROP DATABASE IF EXISTS kostopia;
+CREATE DATABASE kostopia;
 USE kostopia;
 
 CREATE TABLE IF NOT EXISTS user (
@@ -36,8 +38,8 @@ CREATE TABLE IF NOT EXISTS penyewaan (
     tanggal_mulai DATE NOT NULL,
     tanggal_selesai DATE NOT NULL,
     status_pemesanan ENUM('Pending', 'Aktif', 'Selesai', 'Batal') NOT NULL DEFAULT 'Aktif',
-    FOREIGN KEY (id_user) REFERENCES user(id_user) ON DELETE CASCADE,
-    FOREIGN KEY (id_kamar) REFERENCES kamar(id_kamar) ON DELETE CASCADE
+    FOREIGN KEY (id_user) REFERENCES user(id_user) ON DELETE RESTRICT,
+    FOREIGN KEY (id_kamar) REFERENCES kamar(id_kamar) ON DELETE RESTRICT
 );
 
 CREATE TABLE IF NOT EXISTS tagihan (
@@ -71,12 +73,23 @@ CREATE TABLE IF NOT EXISTS komplain (
     FOREIGN KEY (id_user) REFERENCES user(id_user) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS pengeluaran (
+    id_pengeluaran INT AUTO_INCREMENT PRIMARY KEY,
+    id_user INT NOT NULL,
+    id_kamar INT NULL,
+    kategori_pengeluaran VARCHAR(50) NOT NULL,
+    tanggal_pengeluaran DATE NOT NULL,
+    jumlah DOUBLE NOT NULL,
+    keterangan TEXT,
+    FOREIGN KEY (id_user) REFERENCES user(id_user) ON DELETE RESTRICT,
+    FOREIGN KEY (id_kamar) REFERENCES kamar(id_kamar) ON DELETE SET NULL
+);
 
 INSERT INTO user (nama, email, password, no_hp, role) VALUES
-('Budi Santoso', 'budi@kostopia.com', 'pemilik123', '081234567890', 'Pemilik'),
-('Ani Wijaya', 'ani@gmail.com', 'penyewa123', '081298765432', 'Penyewa'),
-('Citra Lestari', 'citra@gmail.com', 'penyewa123', '081345678901', 'Penyewa'),
-('Doni Pratama', 'doni@gmail.com', 'penyewa123', '081456789012', 'Penyewa');
+('Budi Santoso', 'budi@kostopia.com', SHA2('pemilik123',256), '081234567890', 'Pemilik'),
+('Ani Wijaya', 'ani@gmail.com', SHA2('penyewa123',256), '081298765432', 'Penyewa'),
+('Citra Lestari', 'citra@gmail.com', SHA2('penyewa123',256), '081345678901', 'Penyewa'),
+('Doni Pratama', 'doni@gmail.com', SHA2('penyewa123',256), '081456789012', 'Penyewa');
 
 INSERT INTO kategori_kamar (nama_kategori, deskripsi) VALUES
 ('Reguler', 'Kamar standar dengan kasur, lemari, meja belajar, dan kipas angin'),
@@ -100,3 +113,7 @@ INSERT INTO pembayaran (id_tagihan, tanggal_bayar, jumlah_bayar, metode_pembayar
 INSERT INTO komplain (id_user, judul, deskripsi, tanggal_komplain, status_komplain, tanggapan) VALUES
 (2, 'Lampu Kamar Redup', 'Lampu utama di kamar A-102 mulai berkedip dan redup sejak kemarin malam.', '2026-12-10', 'Diproses', 'Teknisi akan mengganti lampu sore ini.'),
 (3, 'WiFi Lambat di Lantai 2', 'Koneksi WiFi sering putus saat malam hari.', '2026-12-12', 'Diajukan', NULL);
+
+INSERT INTO pengeluaran (id_user, id_kamar, kategori_pengeluaran, tanggal_pengeluaran, jumlah, keterangan) VALUES
+(1, NULL, 'Listrik', '2026-12-05', 350000, 'Tagihan listrik area umum'),
+(1, 2, 'Perbaikan', '2026-12-11', 50000, 'Ganti lampu kamar A-102');

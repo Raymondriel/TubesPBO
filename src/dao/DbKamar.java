@@ -1,5 +1,6 @@
 package dao;
 
+import exception.KostopiaException;
 import model.KamarBase;
 import model.KamarReguler;
 import model.KamarVIP;
@@ -93,7 +94,8 @@ public class DbKamar {
         return list;
     }
 
-    public void tambahKamar(KamarBase kamar) throws SQLException {
+    public void tambahKamar(KamarBase kamar) throws SQLException, KostopiaException {
+        validasi(kamar);
         String sql = "INSERT INTO kamar (id_user, id_kategori, nomor_kamar, status_kamar, harga, fasilitas) " +
                      "VALUES (?, ?, ?, ?, ?, ?)";
         try (Connection conn = DatabaseConnection.getConnection();
@@ -108,7 +110,11 @@ public class DbKamar {
         }
     }
 
-    public void ubahKamar(KamarBase kamar) throws SQLException {
+    public void ubahKamar(KamarBase kamar) throws SQLException, KostopiaException {
+        validasi(kamar);
+        if (!"Terisi".equals(kamar.getStatusKamar()) && punyaSewaAktif(kamar.getIdKamar())) {
+            throw new KostopiaException("Kamar sedang disewa. Selesaikan atau batalkan sewanya dulu.");
+        }
         String sql = "UPDATE kamar SET id_user = ?, id_kategori = ?, nomor_kamar = ?, " +
                      "status_kamar = ?, harga = ?, fasilitas = ? WHERE id_kamar = ?";
         try (Connection conn = DatabaseConnection.getConnection();
@@ -124,12 +130,34 @@ public class DbKamar {
         }
     }
 
-    public void hapusKamar(int idKamar) throws SQLException {
+    public void hapusKamar(int idKamar) throws SQLException, KostopiaException {
         String sql = "DELETE FROM kamar WHERE id_kamar = ?";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, idKamar);
             ps.executeUpdate();
+        } catch (java.sql.SQLIntegrityConstraintViolationException e) {
+            throw new KostopiaException("Kamar punya riwayat sewa sehingga tidak bisa dihapus.", e);
+        }
+    }
+
+    private void validasi(KamarBase kamar) throws KostopiaException {
+        if (kamar.getHarga() <= 0) {
+            throw new KostopiaException("Harga harus lebih dari 0.");
+        }
+        if (kamar.getPemilik() == null || kamar.getKategori() == null) {
+            throw new KostopiaException("Pemilik dan kategori wajib dipilih.");
+        }
+    }
+
+    private boolean punyaSewaAktif(int idKamar) throws SQLException {
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                 "SELECT 1 FROM penyewaan WHERE id_kamar = ? AND status_pemesanan = 'Aktif'")) {
+            ps.setInt(1, idKamar);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
         }
     }
 

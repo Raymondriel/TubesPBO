@@ -57,6 +57,16 @@ public class DbKomplain {
         }
     }
 
+    /** Penyewa hanya bisa mengubah komplain yang belum diproses. */
+    public boolean ubahKomplain(int id, String judul, String deskripsi) throws SQLException {
+        return Db.jalankan("UPDATE komplain SET judul = ?, deskripsi = ? WHERE id_komplain = ? "
+            + "AND status_komplain = 'Diajukan'", judul, deskripsi, id) == 1;
+    }
+
+    public void hapusKomplain(int id) throws SQLException {
+        Db.jalankan("DELETE FROM komplain WHERE id_komplain = ?", id);
+    }
+
     public void tanggapiKomplain(int idKomplain, String statusKomplain, String tanggapan) throws SQLException {
         String sql = "UPDATE komplain SET status_komplain = ?, tanggapan = ? WHERE id_komplain = ?";
         try (Connection conn = DatabaseConnection.getConnection();
