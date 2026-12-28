@@ -140,11 +140,15 @@ public class DbPenyewaan {
         List<Object[]> rows = new ArrayList<>();
         String sql = "SELECT p.id_pemesanan, u.nama AS nama_penyewa, k.nomor_kamar, " +
                      "p.tanggal_mulai, p.tanggal_selesai, p.status_pemesanan, " +
-                     "t.id_tagihan, t.total_tagihan, t.status_tagihan, t.tanggal_tagihan, t.jatuh_tempo " +
+                     "t.id_tagihan, t.total_tagihan, t.status_tagihan, t.tanggal_tagihan, t.jatuh_tempo, " +
+                     "pb.bukti_pembayaran " +
                      "FROM penyewaan p " +
                      "JOIN user u ON p.id_user = u.id_user " +
                      "JOIN kamar k ON p.id_kamar = k.id_kamar " +
                      "LEFT JOIN tagihan t ON p.id_pemesanan = t.id_pemesanan " +
+                     "LEFT JOIN pembayaran pb ON pb.id_tagihan = t.id_tagihan " +
+                     "AND pb.id_pembayaran = (SELECT MAX(pb2.id_pembayaran) FROM pembayaran pb2 " +
+                     "WHERE pb2.id_tagihan = t.id_tagihan) " +
                      "ORDER BY p.id_pemesanan DESC";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
@@ -161,7 +165,8 @@ public class DbPenyewaan {
                     rs.getObject("total_tagihan"),
                     rs.getString("status_tagihan"),
                     rs.getDate("tanggal_tagihan"),
-                    rs.getDate("jatuh_tempo")
+                    rs.getDate("jatuh_tempo"),
+                    rs.getString("bukti_pembayaran")
                 });
             }
         }

@@ -24,7 +24,8 @@ public class FrameKatalog extends JFrame {
     private final AkunUser user;
     private final List<KamarBase> daftar = new ArrayList<>();
     private final DefaultTableModel tableModel = new DefaultTableModel(
-            new String[]{"Nomor Kamar", "Kategori", "Biaya per Bulan", "Fasilitas"}, 0) {
+            new String[]{"Nomor Kamar", "Kategori", "Biaya per Bulan",
+                "Fasilitas Termasuk", "Fasilitas Tambahan"}, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false;
@@ -35,7 +36,7 @@ public class FrameKatalog extends JFrame {
     public FrameKatalog(AkunUser user) {
         this.user = user;
         setTitle("Kostopia - Kamar Tersedia");
-        setSize(800, 420);
+        setSize(1050, 460);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
 
@@ -60,7 +61,9 @@ public class FrameKatalog extends JFrame {
                     k.getNomorKamar(),
                     k.getKategori().getNamaKategori(),
                     String.format("Rp %,.0f", k.hitungBiayaBulanan()),
-                    k.getFasilitas()
+                    k.getFasilitasDasar(),
+                    k.getFasilitas() == null || k.getFasilitas().trim().isEmpty()
+                        ? "-" : k.getFasilitas()
                 });
             }
         } catch (SQLException e) {

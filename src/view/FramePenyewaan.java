@@ -39,6 +39,7 @@ import java.nio.file.StandardCopyOption;
 import java.sql.Date;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 
 public class FramePenyewaan extends JFrame {
@@ -111,8 +112,11 @@ public class FramePenyewaan extends JFrame {
         panelSewa.add(new JLabel(""));
         panelSewa.add(btnBuatSewa);
 
-        JPanel panelBayar = new JPanel(new GridLayout(7, 2, 6, 6));
-        panelBayar.setBorder(BorderFactory.createTitledBorder("Pembayaran Tagihan"));
+        boolean isPenyewa = user instanceof Penyewa;
+        JPanel panelBayar = new JPanel(new GridLayout(isPenyewa ? 7 : 2, 2, 6, 6));
+        panelBayar.setBorder(BorderFactory.createTitledBorder(
+            isPenyewa ? "Pembayaran Tagihan" : "Bukti Pembayaran"
+        ));
 
         txtIdTagihan = new JTextField();
         txtIdTagihan.setEditable(false);
@@ -131,27 +135,34 @@ public class FramePenyewaan extends JFrame {
         JButton btnLihatBukti = new JButton("Lihat Bukti");
         btnLihatBukti.addActionListener(e -> lihatBuktiPembayaran());
 
-        JPanel buktiPanel = new JPanel(new BorderLayout(4, 0));
-        buktiPanel.add(txtBuktiBayar, BorderLayout.CENTER);
-        buktiPanel.add(btnUploadBukti, BorderLayout.EAST);
-
         JButton btnBayar = new JButton("Bayar Tagihan");
         btnBayar.addActionListener(e -> prosesPembayaran());
 
-        panelBayar.add(new JLabel("ID Tagihan:"));
-        panelBayar.add(txtIdTagihan);
-        panelBayar.add(new JLabel("Total Tagihan (Rp):"));
-        panelBayar.add(txtTotalTagihan);
-        panelBayar.add(new JLabel("Status Tagihan:"));
-        panelBayar.add(txtStatusTagihan);
-        panelBayar.add(new JLabel("Nominal Dibayar (Rp):"));
-        panelBayar.add(txtJumlahBayar);
-        panelBayar.add(new JLabel("Metode Pembayaran:"));
-        panelBayar.add(cbMetodeBayar);
-        panelBayar.add(new JLabel("Bukti Pembayaran:"));
-        panelBayar.add(buktiPanel);
-        panelBayar.add(btnLihatBukti);
-        panelBayar.add(btnBayar);
+        if (isPenyewa) {
+            JPanel buktiPanel = new JPanel(new BorderLayout(4, 0));
+            buktiPanel.add(txtBuktiBayar, BorderLayout.CENTER);
+            buktiPanel.add(btnUploadBukti, BorderLayout.EAST);
+
+            panelBayar.add(new JLabel("ID Tagihan:"));
+            panelBayar.add(txtIdTagihan);
+            panelBayar.add(new JLabel("Total Tagihan (Rp):"));
+            panelBayar.add(txtTotalTagihan);
+            panelBayar.add(new JLabel("Status Tagihan:"));
+            panelBayar.add(txtStatusTagihan);
+            panelBayar.add(new JLabel("Nominal Dibayar (Rp):"));
+            panelBayar.add(txtJumlahBayar);
+            panelBayar.add(new JLabel("Metode Pembayaran:"));
+            panelBayar.add(cbMetodeBayar);
+            panelBayar.add(new JLabel("Bukti Pembayaran:"));
+            panelBayar.add(buktiPanel);
+            panelBayar.add(btnLihatBukti);
+            panelBayar.add(btnBayar);
+        } else {
+            panelBayar.add(new JLabel("File bukti pembayaran:"));
+            panelBayar.add(txtBuktiBayar);
+            panelBayar.add(new JLabel(""));
+            panelBayar.add(btnLihatBukti);
+        }
 
         topContainer.add(panelSewa);
         topContainer.add(panelBayar);
@@ -164,6 +175,10 @@ public class FramePenyewaan extends JFrame {
             "Status Sewa", "ID Tagihan", "Total Tagihan", "Status Tagihan",
             "Tgl Tagihan", "Jatuh Tempo"
         };
+        if (!(user instanceof Penyewa)) {
+            cols = Arrays.copyOf(cols, cols.length + 1);
+            cols[cols.length - 1] = "Bukti Pembayaran";
+        }
         tableModel = new DefaultTableModel(cols, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -178,12 +193,20 @@ public class FramePenyewaan extends JFrame {
                 if (row >= 0) {
                     if (tableModel.getValueAt(row, 6) == null) {
                         txtIdTagihan.setText("");
+                        txtTotalTagihan.setText("");
+                        txtStatusTagihan.setText("");
+                        txtJumlahBayar.setText("");
+                        txtBuktiBayar.setText("");
                         return;
                     }
                     txtIdTagihan.setText(tableModel.getValueAt(row, 6).toString());
                     txtTotalTagihan.setText(tableModel.getValueAt(row, 7).toString());
                     txtStatusTagihan.setText(tableModel.getValueAt(row, 8).toString());
                     txtJumlahBayar.setText(tableModel.getValueAt(row, 7).toString());
+                    if (!(user instanceof Penyewa)) {
+                        Object bukti = tableModel.getValueAt(row, 11);
+                        txtBuktiBayar.setText(bukti == null ? "" : bukti.toString());
+                    }
                 }
             }
         });
@@ -286,7 +309,7 @@ public class FramePenyewaan extends JFrame {
                 : dbPenyewaan.getDaftarPenyewaanDanTagihan();
             tableModel.setRowCount(0);
             for (Object[] r : rows) {
-                tableModel.addRow(r);
+                tableModel.addRow(user instanceof Penyewa ? Arrays.copyOf(r, 11) : r);
             }
         } catch (SQLException e) {
             JOptionPane.showMessageDialog(this, "Gagal memuat data transaksi: " + e.getMessage(),

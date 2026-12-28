@@ -5,13 +5,16 @@ import model.KamarBase;
 import model.KamarReguler;
 import model.KamarVIP;
 import model.KategoriKamar;
+import model.FasilitasTambahan;
 import model.PemilikKost;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 
 public class DbKamar {
@@ -33,13 +36,18 @@ public class DbKamar {
         int idKamar = rs.getInt("id_kamar");
         String nomor = rs.getString("nomor_kamar");
         String status = rs.getString("status_kamar");
-        double harga = rs.getDouble("harga");
-        String fasilitas = rs.getString("fasilitas");
+        boolean vip = "VIP".equalsIgnoreCase(kategori.getNamaKategori());
+        Set<FasilitasTambahan> fasilitasTerpilih =
+            FasilitasTambahan.dariDaftar(rs.getString("fasilitas"));
+        if (vip) {
+            fasilitasTerpilih.removeIf(FasilitasTambahan::isTermasukVip);
+        }
+        String fasilitas = FasilitasTambahan.keDaftar(fasilitasTerpilih);
 
-        if ("VIP".equalsIgnoreCase(kategori.getNamaKategori())) {
-            return new KamarVIP(idKamar, pemilik, kategori, nomor, status, harga, fasilitas);
+        if (vip) {
+            return new KamarVIP(idKamar, pemilik, kategori, nomor, status, fasilitas);
         } else {
-            return new KamarReguler(idKamar, pemilik, kategori, nomor, status, harga, fasilitas);
+            return new KamarReguler(idKamar, pemilik, kategori, nomor, status, fasilitas);
         }
     }
 
@@ -183,16 +191,12 @@ public class DbKamar {
 
     public List<KamarBase> cariKamar(double maxHarga) throws SQLException {
         List<KamarBase> list = new ArrayList<>();
-        String sql = baseSelectQuery() + "WHERE k.harga <= ? ORDER BY k.harga ASC";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setDouble(1, maxHarga);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    list.add(mapRowToKamar(rs));
-                }
+        for (KamarBase kamar : getAllKamar()) {
+            if (kamar.hitungBiayaBulanan() <= maxHarga) {
+                list.add(kamar);
             }
         }
+        list.sort(Comparator.comparingDouble(KamarBase::hitungBiayaBulanan));
         return list;
     }
 }

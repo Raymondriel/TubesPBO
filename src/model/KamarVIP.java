@@ -1,19 +1,25 @@
 package model;
 
 public class KamarVIP extends KamarBase {
-    public static final double BIAYA_MAINTENANCE_AC_WIFI = 150000.0;
+    public static final double HARGA_DASAR = 1500000.0;
+    public static final String FASILITAS_DASAR = "Kasur queen, AC, WiFi, kamar mandi dalam, TV";
 
     public KamarVIP() {
-        super();
+        this(0, null, null, "", "", "");
     }
 
     public KamarVIP(int idKamar, PemilikKost pemilik, KategoriKamar kategori,
-                    String nomorKamar, String statusKamar, double harga, String fasilitas) {
-        super(idKamar, pemilik, kategori, nomorKamar, statusKamar, harga, fasilitas);
+                    String nomorKamar, String statusKamar, String fasilitas) {
+        super(idKamar, pemilik, kategori, nomorKamar, statusKamar, HARGA_DASAR, fasilitas);
     }
 
     @Override
     public double hitungBiayaBulanan() {
-        return this.harga + BIAYA_MAINTENANCE_AC_WIFI;
+        return HARGA_DASAR + FasilitasTambahan.hitungBiayaBulanan(getFasilitas(), true);
+    }
+
+    @Override
+    public String getFasilitasDasar() {
+        return FASILITAS_DASAR;
     }
 }

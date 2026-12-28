@@ -7,10 +7,11 @@ public abstract class KamarBase {
     private KategoriKamar kategori;
     private String nomorKamar;
     private String statusKamar;
-    protected double harga;
+    private final double harga;
     private String fasilitas;
 
     public KamarBase() {
+        this.harga = 0;
     }
 
     public KamarBase(int idKamar, PemilikKost pemilik, KategoriKamar kategori,
@@ -68,10 +69,6 @@ public abstract class KamarBase {
         return harga;
     }
 
-    public void setHarga(double harga) {
-        this.harga = harga;
-    }
-
     public String getFasilitas() {
         return fasilitas;
     }
@@ -79,6 +76,8 @@ public abstract class KamarBase {
     public void setFasilitas(String fasilitas) {
         this.fasilitas = fasilitas;
     }
+
+    public abstract String getFasilitasDasar();
 
     public abstract double hitungBiayaBulanan();
 
