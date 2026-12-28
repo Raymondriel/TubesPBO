@@ -17,6 +17,6 @@ public class PemilikKost extends AkunUser {
 
     @Override
     public String getHakAkses() {
-        return "KELOLA_KAMAR, KELOLA_SEWA, TANGGAPI_KOMPLAIN, LIHAT_PEMBAYARAN";
+        return "KELOLA_KAMAR, KELOLA_SEWA, TANGGAPI_KOMPLAIN, KELOLA_PEMBAYARAN, KELOLA_PENGELUARAN, LIHAT_LAPORAN";
     }
 }
