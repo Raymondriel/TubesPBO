@@ -32,7 +32,7 @@ public class FrameKamar extends JFrame {
     private final DbKamar dbKamar = new DbKamar();
     private final DbUser dbUser = new DbUser();
 
-    private JTextField txtIdKamar;
+    private int idKamarDipilih = 0; // 0 = belum ada baris yang dipilih
     private JComboBox<PemilikKost> cbPemilik;
     private JComboBox<KategoriKamar> cbKategori;
     private JTextField txtNomorKamar;
@@ -61,11 +61,9 @@ public class FrameKamar extends JFrame {
         JPanel topPanel = new JPanel(new BorderLayout(10, 10));
         topPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 0, 10));
 
-        JPanel formPanel = new JPanel(new GridLayout(4, 4, 8, 8));
+        JPanel formPanel = new JPanel(new GridLayout(3, 4, 8, 8));
         formPanel.setBorder(BorderFactory.createTitledBorder("Data Kamar"));
 
-        txtIdKamar = new JTextField();
-        txtIdKamar.setEditable(false);
         cbPemilik = new JComboBox<>();
         cbKategori = new JComboBox<>();
         cbKategori.addActionListener(e -> updateHargaDasar());
@@ -76,24 +74,20 @@ public class FrameKamar extends JFrame {
         txtTotalBulanan = new JTextField();
         txtTotalBulanan.setEditable(false);
 
-        formPanel.add(new JLabel("ID Kamar:"));
-        formPanel.add(txtIdKamar);
         formPanel.add(new JLabel("Pemilik Kost:"));
         formPanel.add(cbPemilik);
-
-        formPanel.add(new JLabel("Kategori Kamar:"));
-        formPanel.add(cbKategori);
         formPanel.add(new JLabel("Nomor Kamar:"));
         formPanel.add(txtNomorKamar);
 
+        formPanel.add(new JLabel("Kategori Kamar:"));
+        formPanel.add(cbKategori);
         formPanel.add(new JLabel("Status Kamar:"));
         formPanel.add(cbStatus);
+
         formPanel.add(new JLabel("Harga Dasar (Rp):"));
         formPanel.add(txtHarga);
         formPanel.add(new JLabel("Total per Bulan (Rp):"));
         formPanel.add(txtTotalBulanan);
-        formPanel.add(new JLabel(""));
-        formPanel.add(new JLabel(""));
 
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 5));
         JButton btnTambah = new JButton("Tambah");
@@ -244,12 +238,11 @@ public class FrameKamar extends JFrame {
 
     private void ubahKamar() {
         try {
-            if (txtIdKamar.getText().trim().isEmpty()) {
+            if (idKamarDipilih == 0) {
                 JOptionPane.showMessageDialog(this, "Pilih baris kamar pada tabel terlebih dahulu.");
                 return;
             }
-            int id = Integer.parseInt(txtIdKamar.getText().trim());
-            KamarBase kamar = buildKamarFromForm(id);
+            KamarBase kamar = buildKamarFromForm(idKamarDipilih);
             dbKamar.ubahKamar(kamar);
             JOptionPane.showMessageDialog(this, "Data kamar berhasil diperbarui.");
             resetForm();
@@ -264,7 +257,7 @@ public class FrameKamar extends JFrame {
     }
 
     private void hapusKamar() {
-        if (txtIdKamar.getText().trim().isEmpty()) {
+        if (idKamarDipilih == 0) {
             JOptionPane.showMessageDialog(this, "Pilih baris kamar pada tabel terlebih dahulu.");
             return;
         }
@@ -273,8 +266,7 @@ public class FrameKamar extends JFrame {
             "Konfirmasi Hapus", JOptionPane.YES_NO_OPTION);
         if (confirm == JOptionPane.YES_OPTION) {
             try {
-                int id = Integer.parseInt(txtIdKamar.getText().trim());
-                dbKamar.hapusKamar(id);
+                dbKamar.hapusKamar(idKamarDipilih);
                 JOptionPane.showMessageDialog(this, "Kamar berhasil dihapus.");
                 resetForm();
                 loadTableData(null);
@@ -307,7 +299,7 @@ public class FrameKamar extends JFrame {
     }
 
     private void isiFormDariTabel(int row) {
-        txtIdKamar.setText(tableModel.getValueAt(row, 0).toString());
+        idKamarDipilih = (int) tableModel.getValueAt(row, 0);
         txtNomorKamar.setText(tableModel.getValueAt(row, 1).toString());
 
         String kategoriNama = tableModel.getValueAt(row, 2).toString();
@@ -331,7 +323,7 @@ public class FrameKamar extends JFrame {
     }
 
     private void resetForm() {
-        txtIdKamar.setText("");
+        idKamarDipilih = 0;
         txtNomorKamar.setText("");
         txtCari.setText("");
         if (cbPemilik.getItemCount() > 0) cbPemilik.setSelectedIndex(0);
