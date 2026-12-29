@@ -50,7 +50,9 @@ public class DbPengeluaran implements ICrud<Pengeluaran> {
     /** Baris: bulan (yyyy-MM), pemasukan, pengeluaran, laba. */
     public List<Object[]> getLaporanLabaRugi() throws SQLException {
         String sql = "SELECT bulan, SUM(masuk), SUM(keluar) FROM ("
-            + "SELECT SUBSTR(tanggal_bayar, 1, 7) AS bulan, jumlah_bayar AS masuk, 0 AS keluar FROM pembayaran "
+            + "SELECT SUBSTR(tanggal_bayar, 1, 7) AS bulan, jumlah_bayar AS masuk, 0 AS keluar FROM pembayaran pb "
+            + "JOIN tagihan t ON t.id_tagihan = pb.id_tagihan WHERE t.status_tagihan = 'Lunas' "
+            + "AND pb.id_pembayaran = (SELECT MAX(p2.id_pembayaran) FROM pembayaran p2 WHERE p2.id_tagihan = pb.id_tagihan) "
             + "UNION ALL SELECT SUBSTR(tanggal_pengeluaran, 1, 7), 0, jumlah FROM pengeluaran) x "
             + "GROUP BY bulan ORDER BY bulan";
         List<Object[]> rows = new ArrayList<>();

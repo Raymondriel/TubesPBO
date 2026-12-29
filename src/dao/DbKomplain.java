@@ -63,8 +63,10 @@ public class DbKomplain {
             + "AND status_komplain = 'Diajukan'", judul, deskripsi, id) == 1;
     }
 
-    public void hapusKomplain(int id) throws SQLException {
-        Db.jalankan("DELETE FROM komplain WHERE id_komplain = ?", id);
+    /** Hanya komplain yang belum diproses atau dijawab yang bisa dihapus. */
+    public boolean hapusKomplain(int id) throws SQLException {
+        return Db.jalankan("DELETE FROM komplain WHERE id_komplain = ? AND status_komplain = 'Diajukan' "
+            + "AND (tanggapan IS NULL OR TRIM(tanggapan) = '')", id) == 1;
     }
 
     public void tanggapiKomplain(int idKomplain, String statusKomplain, String tanggapan) throws SQLException {

@@ -22,6 +22,11 @@ public class MainKostopia extends JFrame {
 
     public MainKostopia(AkunUser user) {
         this.currentUser = user;
+        try {
+            new dao.DbPenyewaan().tutupSewaLewat();
+        } catch (java.sql.SQLException e) {
+            JOptionPane.showMessageDialog(this, "Gagal memperbarui status sewa: " + e.getMessage());
+        }
 
         setTitle("Kostopia - Sistem Manajemen Kost (" + user.getRole() + ")");
         setSize(520, user instanceof Penyewa ? 440 : 680);

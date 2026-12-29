@@ -67,13 +67,13 @@ public class FramePengeluaran extends FrameCrud<Pengeluaran> {
 
     @Override
     protected Pengeluaran bacaForm(Pengeluaran lama) throws KostopiaException {
-        double jumlah = Double.parseDouble(wajib(txtJumlah.getText()));
+        double jumlah = util.Isian.nominal(wajib(txtJumlah.getText()));
         if (jumlah <= 0) {
             throw new KostopiaException("Jumlah harus lebih dari 0.");
         }
         return new Pengeluaran(lama == null ? 0 : lama.getIdPengeluaran(), user.getIdUser(),
             idKamar.get(cbKamar.getSelectedIndex()), (String) cbKategori.getSelectedItem(),
-            Date.valueOf(wajib(txtTanggal.getText())), jumlah, txtKet.getText().trim());
+            util.Isian.tanggal(wajib(txtTanggal.getText())), jumlah, txtKet.getText().trim());
     }
 
     @Override

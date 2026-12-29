@@ -28,9 +28,22 @@ public class DbUser implements ICrud<AkunUser> {
         register(user);
     }
 
+    private static void periksa(AkunUser u, boolean passwordWajib) throws KostopiaException {
+        if (!u.getEmail().matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
+            throw new KostopiaException("Format email tidak valid, contoh: nama@gmail.com");
+        }
+        if (!u.getNoHp().matches("\\+?\\d{9,15}")) {
+            throw new KostopiaException("Nomor HP harus 9 sampai 15 angka.");
+        }
+        if ((passwordWajib || !u.getPassword().isEmpty()) && u.getPassword().length() < 6) {
+            throw new KostopiaException("Password minimal 6 karakter.");
+        }
+    }
+
     /** Password kosong berarti tidak diganti. Role tidak diubah. */
     @Override
     public void ubah(AkunUser u) throws KostopiaException, SQLException {
+        periksa(u, false);
         try {
             Db.jalankan("UPDATE user SET nama = ?, email = ?, no_hp = ? WHERE id_user = ?",
                 u.getNama(), u.getEmail(), u.getNoHp(), u.getIdUser());
@@ -46,6 +59,15 @@ public class DbUser implements ICrud<AkunUser> {
     @Override
     public void hapus(int id) throws KostopiaException {
         try {
+            try (Connection conn = DatabaseConnection.getConnection();
+                 PreparedStatement ps = conn.prepareStatement("SELECT 1 FROM kamar WHERE id_user = ? LIMIT 1")) {
+                ps.setInt(1, id);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        throw new KostopiaException("Pemilik ini masih punya kamar, jadi tidak bisa dihapus.");
+                    }
+                }
+            }
             if (Db.jalankan("DELETE FROM user WHERE id_user = ?", id) == 0) {
                 throw new KostopiaException("Akun yang sedang dipakai tidak bisa dihapus.");
             }
@@ -88,6 +110,7 @@ public class DbUser implements ICrud<AkunUser> {
     }
 
     public void register(AkunUser user) throws KostopiaException, SQLException {
+        periksa(user, true);
         String cekSql = "SELECT id_user FROM user WHERE email = ?";
         String insertSql = "INSERT INTO user (nama, email, password, no_hp, role) VALUES (?, ?, ?, ?, ?)";
         try (Connection conn = DatabaseConnection.getConnection()) {

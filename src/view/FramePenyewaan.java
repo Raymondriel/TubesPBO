@@ -277,6 +277,24 @@ public class FramePenyewaan extends JFrame {
                 setText(nilai == null ? "-" : String.format("Rp %,.0f", nilai));
             }
         });
+        // Tandai tagihan yang belum lunas setelah jatuh tempo.
+        tblTransaksi.getColumnModel().getColumn(tblTransaksi.convertColumnIndexToView(10)).setCellRenderer(
+                new javax.swing.table.DefaultTableCellRenderer() {
+            @Override
+            public java.awt.Component getTableCellRendererComponent(JTable t, Object nilai, boolean dipilih,
+                    boolean fokus, int baris, int kolom) {
+                super.getTableCellRendererComponent(t, nilai, dipilih, fokus, baris, kolom);
+                int b = t.convertRowIndexToModel(baris);
+                boolean telat = nilai instanceof java.sql.Date
+                        && "Belum Lunas".equals(t.getModel().getValueAt(b, 8))
+                        && !"Batal".equals(t.getModel().getValueAt(b, 5))
+                        && ((java.sql.Date) nilai).toLocalDate().isBefore(LocalDate.now());
+                setText(nilai == null ? "-" : nilai + (telat ? " (Telat)" : ""));
+                setForeground(telat ? java.awt.Color.RED
+                        : dipilih ? t.getSelectionForeground() : t.getForeground());
+                return this;
+            }
+        });
         if (!(user instanceof Penyewa)) {
             JPanel aksiTagihan = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 4));
             aksiTagihan.setBorder(BorderFactory.createTitledBorder("Tagihan"));
@@ -296,12 +314,12 @@ public class FramePenyewaan extends JFrame {
                     dbPenyewaan.ubahStatusTagihan(id, "Belum Lunas");
                 }
             });
-            tombolAksi(aksiSewa, "Selesaikan Sewa", 0, id -> dbPenyewaan.akhiriSewa(id, "Selesai"));
-            tombolAksi(aksiSewa, "Batalkan Sewa", 0, id -> dbPenyewaan.akhiriSewa(id, "Batal"));
+            tombolAksi(aksiSewa, "Selesaikan Sewa", 0, id -> konfirmasiAkhiri(id, "Selesai", "Selesaikan"));
+            tombolAksi(aksiSewa, "Batalkan Sewa", 0, id -> konfirmasiAkhiri(id, "Batal", "Batalkan"));
             tombolAksi(aksiSewa, "Ubah Tgl Selesai", 0, id -> {
                 String t = JOptionPane.showInputDialog(this, "Tanggal selesai baru (YYYY-MM-DD):");
                 if (t != null) {
-                    dbPenyewaan.ubahTanggalSelesai(id, Date.valueOf(t.trim()));
+                    dbPenyewaan.ubahTanggalSelesai(id, util.Isian.tanggal(t));
                 }
             });
             tombolAksi(aksiSewa, "Hapus Sewa", 0, id -> {
@@ -318,9 +336,24 @@ public class FramePenyewaan extends JFrame {
         }
     }
 
+    private void konfirmasiAkhiri(int idSewa, String status, String kata)
+            throws SQLException, KostopiaException {
+        String pesan = kata + " sewa ini? Tindakan ini tidak bisa dikembalikan.";
+        for (int i = 0; i < tableModel.getRowCount(); i++) {
+            if ((Integer) tableModel.getValueAt(i, 0) == idSewa && "Belum Lunas".equals(tableModel.getValueAt(i, 8))) {
+                pesan += "\nPerhatian: masih ada tagihan Belum Lunas pada sewa ini.";
+                break;
+            }
+        }
+        if (JOptionPane.showConfirmDialog(this, pesan, "Konfirmasi", JOptionPane.YES_NO_OPTION)
+                == JOptionPane.YES_OPTION) {
+            dbPenyewaan.akhiriSewa(idSewa, status);
+        }
+    }
+
     private void aturLebarKolom() {
         // Indeks memakai model, sehingga tetap benar walau ada kolom yang disembunyikan.
-        int[] lebar = {55, 110, 75, 85, 85, 75, 70, 95, 90, 85, 85, 160, 220};
+        int[] lebar = {55, 110, 75, 85, 85, 75, 70, 95, 90, 85, 130, 160, 220};
         for (int i = 0; i < tblTransaksi.getColumnCount(); i++) {
             javax.swing.table.TableColumn kolom = tblTransaksi.getColumnModel().getColumn(i);
             kolom.setPreferredWidth(lebar[kolom.getModelIndex()]);
@@ -455,8 +488,19 @@ public class FramePenyewaan extends JFrame {
                 return;
             }
             Date tglPesan = Date.valueOf(LocalDate.now());
-            Date tglMulai = Date.valueOf(txtTglMulai.getText().trim());
-            Date tglSelesai = Date.valueOf(txtTglSelesai.getText().trim());
+            Date tglMulai = util.Isian.tanggal(txtTglMulai.getText());
+            Date tglSelesai = util.Isian.tanggal(txtTglSelesai.getText());
+            if (tglMulai.toLocalDate().isBefore(LocalDate.now())) {
+                JOptionPane.showMessageDialog(this, "Tanggal mulai tidak boleh sebelum hari ini.",
+                        "Validasi", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            LocalDate batasMulai = LocalDate.now().plusMonths(2);
+            if (tglMulai.toLocalDate().isAfter(batasMulai)) {
+                JOptionPane.showMessageDialog(this, "Tanggal mulai paling lambat " + batasMulai + " (2 bulan dari hari ini).",
+                        "Validasi", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
 
             String fasilitasPilihan = "";
             if (user instanceof Penyewa) {
@@ -489,10 +533,15 @@ public class FramePenyewaan extends JFrame {
             JOptionPane.showMessageDialog(this, "Format tanggal harus YYYY-MM-DD.", "Validasi", JOptionPane.WARNING_MESSAGE);
         } catch (KostopiaException e) {
             JOptionPane.showMessageDialog(this, e.getMessage(), "Aturan Bisnis", JOptionPane.WARNING_MESSAGE);
+            loadComboData(); // daftar kamar mungkin sudah berubah
         }
     }
 
     private void uploadBuktiPembayaran() {
+        if ("Lunas".equalsIgnoreCase(txtStatusTagihan.getText().trim())) {
+            JOptionPane.showMessageDialog(this, "Tagihan sudah Lunas, bukti pembayaran tidak bisa diganti.");
+            return;
+        }
         JFileChooser chooser = new JFileChooser();
         chooser.setDialogTitle("Pilih Screenshot Bukti Pembayaran");
         chooser.setFileFilter(new FileNameExtensionFilter("File Gambar (JPG, PNG, GIF)", "jpg", "jpeg", "png", "gif"));
@@ -510,26 +559,10 @@ public class FramePenyewaan extends JFrame {
 
                 String pathTersimpan = targetPath.toAbsolutePath().normalize().toString();
                 txtBuktiBayar.setText(pathTersimpan);
-                if ("Lunas".equalsIgnoreCase(txtStatusTagihan.getText().trim())
-                        && !txtIdTagihan.getText().trim().isEmpty()) {
-                    dbPenyewaan.perbaruiBuktiPembayaran(
-                        Integer.parseInt(txtIdTagihan.getText().trim()), pathTersimpan
-                    );
-                    loadTableData();
-                    JOptionPane.showMessageDialog(this, "Bukti pembayaran berhasil diperbarui.");
-                } else {
-                    JOptionPane.showMessageDialog(this, "Bukti pembayaran berhasil diupload.");
-                }
+                JOptionPane.showMessageDialog(this, "Bukti siap dikirim. Klik Bayar Tagihan.");
             } catch (IOException e) {
                 JOptionPane.showMessageDialog(this, "Gagal menyimpan file gambar: " + e.getMessage(),
                     "Error Upload", JOptionPane.ERROR_MESSAGE);
-            } catch (NumberFormatException e) {
-                JOptionPane.showMessageDialog(this, "ID tagihan tidak valid.", "Error", JOptionPane.ERROR_MESSAGE);
-            } catch (SQLException e) {
-                JOptionPane.showMessageDialog(this, "Gagal memperbarui bukti di database: " + e.getMessage(),
-                    "Error Database", JOptionPane.ERROR_MESSAGE);
-            } catch (KostopiaException e) {
-                JOptionPane.showMessageDialog(this, e.getMessage(), "Aturan Bisnis", JOptionPane.WARNING_MESSAGE);
             }
         }
     }

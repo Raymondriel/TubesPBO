@@ -162,7 +162,10 @@ public class FrameKomplain extends JFrame {
                         JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
                     return;
                 }
-                dbKomplain.hapusKomplain(id);
+                if (!dbKomplain.hapusKomplain(id)) {
+                    JOptionPane.showMessageDialog(this, "Komplain yang sudah diproses atau dijawab tidak bisa dihapus.");
+                    return;
+                }
             } else if (txtJudul.getText().trim().isEmpty() || txtDeskripsi.getText().trim().isEmpty()
                     || !dbKomplain.ubahKomplain(id, txtJudul.getText().trim(), txtDeskripsi.getText().trim())) {
                 JOptionPane.showMessageDialog(this, "Isi lengkap; hanya komplain 'Diajukan' yang bisa diubah.");

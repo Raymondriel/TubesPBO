@@ -24,6 +24,30 @@ public class DbPenyewaan {
         try {
             conn = DatabaseConnection.getConnection();
             conn.setAutoCommit(false);
+            try (PreparedStatement ps = conn.prepareStatement("SELECT 1 FROM tagihan t "
+                    + "JOIN penyewaan p ON p.id_pemesanan = t.id_pemesanan WHERE p.id_user = ? "
+                    + "AND p.status_pemesanan <> 'Batal' AND t.status_tagihan = 'Belum Lunas' LIMIT 1")) {
+                ps.setInt(1, penyewaan.getPenyewa().getIdUser());
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        conn.rollback();
+                        throw new KostopiaException("Masih ada tagihan Belum Lunas. "
+                                + "Tunggu pemilik mengonfirmasi pembayaran sebelum menyewa lagi.");
+                    }
+                }
+            }
+            // Kamar dikunci lebih dulu; gagal jika sudah disewa orang lain sejak layar dibuka.
+            String sqlKamar = "UPDATE kamar SET status_kamar = 'Terisi', fasilitas = ? "
+                    + "WHERE id_kamar = ? AND status_kamar = 'Tersedia'";
+            psKamar = conn.prepareStatement(sqlKamar);
+            psKamar.setString(1, penyewaan.getKamar().getFasilitas());
+            psKamar.setInt(2, penyewaan.getKamar().getIdKamar());
+            if (psKamar.executeUpdate() != 1) {
+                conn.rollback();
+                throw new KostopiaException("Kamar " + penyewaan.getKamar().getNomorKamar()
+                        + " sudah tidak tersedia. Pilih kamar lain.");
+            }
+
             String sqlSewa = "INSERT INTO penyewaan (id_user, id_kamar, tanggal_pesan, tanggal_mulai, tanggal_selesai, status_pemesanan) " +
                              "VALUES (?, ?, ?, ?, ?, ?)";
             psSewa = conn.prepareStatement(sqlSewa, Statement.RETURN_GENERATED_KEYS);
@@ -55,12 +79,6 @@ public class DbPenyewaan {
             psTagihan.setString(5, tagihan.getStatusTagihan());
             psTagihan.executeUpdate();
 
-            String sqlKamar = "UPDATE kamar SET status_kamar = 'Terisi', fasilitas = ? WHERE id_kamar = ?";
-            psKamar = conn.prepareStatement(sqlKamar);
-            psKamar.setString(1, penyewaan.getKamar().getFasilitas());
-            psKamar.setInt(2, penyewaan.getKamar().getIdKamar());
-            psKamar.executeUpdate();
-
             conn.commit();
         } catch (SQLException e) {
             if (conn != null) {
@@ -86,8 +104,30 @@ public class DbPenyewaan {
         }
     }
 
+    /** Sewa yang tanggal selesainya sudah lewat ditutup dan kamarnya dikembalikan. */
+    public void tutupSewaLewat() throws SQLException {
+        java.sql.Date hariIni = java.sql.Date.valueOf(java.time.LocalDate.now());
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                Db.jalankan(conn, "UPDATE kamar SET status_kamar = 'Tersedia', fasilitas = '' "
+                        + "WHERE status_kamar = 'Terisi' AND id_kamar IN (SELECT id_kamar FROM penyewaan "
+                        + "WHERE status_pemesanan = 'Aktif' AND tanggal_selesai < ?)", hariIni);
+                Db.jalankan(conn, "UPDATE penyewaan SET status_pemesanan = 'Selesai' "
+                        + "WHERE status_pemesanan = 'Aktif' AND tanggal_selesai < ?", hariIni);
+                conn.commit();
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            }
+        }
+    }
+
     public void prosesPembayaran(TagihanSewa tagihan, Pembayaran pembayaran) throws KostopiaException {
         tagihan.prosesTransaksi(pembayaran.getJumlahBayar());
+        if (pembayaran.getBuktiPembayaran() == null || pembayaran.getBuktiPembayaran().trim().isEmpty()) {
+            throw new KostopiaException("Upload bukti pembayaran terlebih dahulu.");
+        }
 
         Connection conn = null;
         PreparedStatement psBayar = null;
@@ -111,15 +151,22 @@ public class DbPenyewaan {
                 }
             }
 
-            String sqlBayar = "INSERT INTO pembayaran (id_tagihan, tanggal_bayar, jumlah_bayar, metode_pembayaran, bukti_pembayaran) " +
-                              "VALUES (?, ?, ?, ?, ?)";
-            psBayar = conn.prepareStatement(sqlBayar);
-            psBayar.setInt(1, tagihan.getIdTagihan());
-            psBayar.setDate(2, pembayaran.getTanggalBayar());
-            psBayar.setDouble(3, pembayaran.getJumlahBayar());
-            psBayar.setString(4, pembayaran.getMetodePembayaran());
-            psBayar.setString(5, pembayaran.getBuktiPembayaran());
-            psBayar.executeUpdate();
+            // Kirim ulang sebelum dikonfirmasi = koreksi, bukan pembayaran baru.
+            int lama = Db.jalankan(conn, "UPDATE pembayaran SET tanggal_bayar = ?, jumlah_bayar = ?, "
+                    + "metode_pembayaran = ?, bukti_pembayaran = ? WHERE id_tagihan = ?",
+                    pembayaran.getTanggalBayar(), pembayaran.getJumlahBayar(), pembayaran.getMetodePembayaran(),
+                    pembayaran.getBuktiPembayaran(), tagihan.getIdTagihan());
+            if (lama == 0) {
+                String sqlBayar = "INSERT INTO pembayaran (id_tagihan, tanggal_bayar, jumlah_bayar, metode_pembayaran, bukti_pembayaran) "
+                        + "VALUES (?, ?, ?, ?, ?)";
+                psBayar = conn.prepareStatement(sqlBayar);
+                psBayar.setInt(1, tagihan.getIdTagihan());
+                psBayar.setDate(2, pembayaran.getTanggalBayar());
+                psBayar.setDouble(3, pembayaran.getJumlahBayar());
+                psBayar.setString(4, pembayaran.getMetodePembayaran());
+                psBayar.setString(5, pembayaran.getBuktiPembayaran());
+                psBayar.executeUpdate();
+            }
 
             conn.commit();
         } catch (SQLException e) {
@@ -150,11 +197,16 @@ public class DbPenyewaan {
         if ("Lunas".equals(status)) {
             try (Connection conn = DatabaseConnection.getConnection();
                  PreparedStatement ps = conn.prepareStatement(
-                     "SELECT 1 FROM pembayaran WHERE id_tagihan = ? LIMIT 1")) {
+                     "SELECT pb.bukti_pembayaran, pb.jumlah_bayar, t.total_tagihan FROM pembayaran pb "
+                     + "JOIN tagihan t ON t.id_tagihan = pb.id_tagihan "
+                     + "WHERE pb.id_tagihan = ? ORDER BY pb.id_pembayaran DESC LIMIT 1")) {
                 ps.setInt(1, idTagihan);
                 try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) {
+                    if (!rs.next() || rs.getString(1) == null || rs.getString(1).trim().isEmpty()) {
                         throw new KostopiaException("Tagihan belum memiliki bukti pembayaran.");
+                    }
+                    if (rs.getDouble(2) != rs.getDouble(3)) {
+                        throw new KostopiaException("Nominal pembayaran tidak sama dengan total tagihan.");
                     }
                 }
             }
@@ -166,19 +218,6 @@ public class DbPenyewaan {
             throw new KostopiaException(status.equals("Lunas")
                 ? "Tagihan sudah lunas atau tidak ditemukan."
                 : "Tagihan sudah berstatus Belum Lunas atau tidak ditemukan.");
-        }
-    }
-
-    public void perbaruiBuktiPembayaran(int idTagihan, String bukti) throws SQLException, KostopiaException {
-        String sql = "UPDATE pembayaran SET bukti_pembayaran = ? WHERE id_tagihan = ? " +
-                     "ORDER BY id_pembayaran DESC LIMIT 1";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, bukti);
-            ps.setInt(2, idTagihan);
-            if (ps.executeUpdate() != 1) {
-                throw new KostopiaException("Tidak ditemukan pembayaran untuk tagihan ini.");
-            }
         }
     }
 
@@ -264,24 +303,105 @@ public class DbPenyewaan {
         }
     }
 
+    /**
+     * Tagihan ikut disesuaikan dengan harga per bulan saat menyewa. Tambahan bulan masuk ke tagihan
+     * yang belum dibayar (atau tagihan baru); tagihan yang sudah ada pembayarannya tidak diubah.
+     */
     public void ubahTanggalSelesai(int idPemesanan, java.sql.Date selesai) throws SQLException, KostopiaException {
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                sesuaikanTagihan(conn, idPemesanan, selesai);
+                Db.jalankan(conn, "UPDATE penyewaan SET tanggal_selesai = ? WHERE id_pemesanan = ?",
+                        selesai, idPemesanan);
+                conn.commit();
+            } catch (SQLException | KostopiaException e) {
+                conn.rollback();
+                throw e;
+            }
+        }
+    }
+
+    private void sesuaikanTagihan(Connection conn, int idPemesanan, java.sql.Date selesai)
+            throws SQLException, KostopiaException {
         java.sql.Date mulai;
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement("SELECT tanggal_mulai FROM penyewaan "
-                 + "WHERE id_pemesanan = ? AND status_pemesanan = 'Aktif'")) {
+        java.sql.Date selesaiLama;
+        try (PreparedStatement ps = conn.prepareStatement("SELECT tanggal_mulai, tanggal_selesai FROM penyewaan "
+                + "WHERE id_pemesanan = ? AND status_pemesanan = 'Aktif'")) {
             ps.setInt(1, idPemesanan);
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) {
                     throw new KostopiaException("Hanya sewa Aktif yang bisa diubah.");
                 }
                 mulai = rs.getDate(1);
+                selesaiLama = rs.getDate(2);
             }
         }
-        Penyewaan.hitungDurasiBulan(mulai.toLocalDate(), selesai.toLocalDate());
-        Db.jalankan("UPDATE penyewaan SET tanggal_selesai = ? WHERE id_pemesanan = ?", selesai, idPemesanan);
+        long bulanBaru = Penyewaan.hitungDurasiBulan(mulai.toLocalDate(), selesai.toLocalDate());
+        long bulanLama = Penyewaan.hitungDurasiBulan(mulai.toLocalDate(), selesaiLama.toLocalDate());
+        if (bulanBaru == bulanLama) {
+            return;
+        }
+
+        double total = 0;
+        List<int[]> belumDibayar = new ArrayList<>();
+        List<Double> nominal = new ArrayList<>();
+        try (PreparedStatement ps = conn.prepareStatement("SELECT t.id_tagihan, t.total_tagihan, t.status_tagihan, "
+                + "(SELECT COUNT(*) FROM pembayaran pb WHERE pb.id_tagihan = t.id_tagihan) AS dibayar "
+                + "FROM tagihan t WHERE t.id_pemesanan = ? ORDER BY t.id_tagihan DESC")) {
+            ps.setInt(1, idPemesanan);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    total += rs.getDouble(2);
+                    if ("Belum Lunas".equals(rs.getString(3)) && rs.getInt(4) == 0) {
+                        belumDibayar.add(new int[]{rs.getInt(1)});
+                        nominal.add(rs.getDouble(2));
+                    }
+                }
+            }
+        }
+        double selisih = Math.round(total / bulanLama * bulanBaru - total);
+
+        if (selisih > 0) {
+            if (!belumDibayar.isEmpty()) {
+                Db.jalankan(conn, "UPDATE tagihan SET total_tagihan = total_tagihan + ? WHERE id_tagihan = ?",
+                        selisih, belumDibayar.get(0)[0]);
+            } else {
+                java.time.LocalDate hariIni = java.time.LocalDate.now();
+                Db.jalankan(conn, "INSERT INTO tagihan (id_pemesanan, tanggal_tagihan, jatuh_tempo, total_tagihan, "
+                        + "status_tagihan) VALUES (?, ?, ?, ?, 'Belum Lunas')", idPemesanan,
+                        java.sql.Date.valueOf(hariIni), java.sql.Date.valueOf(hariIni.plusDays(5)), selisih);
+            }
+            return;
+        }
+        double kurang = -selisih;
+        for (int i = 0; i < belumDibayar.size() && kurang > 0; i++) {
+            double potong = Math.min(kurang, nominal.get(i));
+            if (potong == nominal.get(i)) {
+                Db.jalankan(conn, "DELETE FROM tagihan WHERE id_tagihan = ?", belumDibayar.get(i)[0]);
+            } else {
+                Db.jalankan(conn, "UPDATE tagihan SET total_tagihan = total_tagihan - ? WHERE id_tagihan = ?",
+                        potong, belumDibayar.get(i)[0]);
+            }
+            kurang -= potong;
+        }
+        if (kurang > 0) {
+            throw new KostopiaException("Masa sewa tidak bisa diperpendek karena bulan tersebut sudah dibayar.");
+        }
     }
 
     public void hapusSewa(int idPemesanan) throws SQLException, KostopiaException {
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                 "SELECT 1 FROM tagihan WHERE id_pemesanan = ? AND status_tagihan = 'Lunas' LIMIT 1")) {
+            ps.setInt(1, idPemesanan);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    throw new KostopiaException("Sewa ini punya tagihan Lunas yang tercatat di laporan, "
+                            + "jadi tidak bisa dihapus.");
+                }
+            }
+        }
         if (Db.jalankan("DELETE FROM penyewaan WHERE id_pemesanan = ? AND status_pemesanan <> 'Aktif'", idPemesanan) != 1) {
             throw new KostopiaException("Sewa Aktif tidak bisa dihapus. Batalkan atau selesaikan dulu.");
         }

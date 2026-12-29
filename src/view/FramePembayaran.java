@@ -17,7 +17,6 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import java.awt.Image;
 import java.io.File;
-import java.sql.Date;
 
 public class FramePembayaran extends FrameCrud<Pembayaran> {
     private final JTextField txtTanggal = new JTextField();
@@ -142,8 +141,8 @@ public class FramePembayaran extends FrameCrud<Pembayaran> {
         if (lama == null) {
             throw new KostopiaException("Tambah pembayaran lewat menu Sewa & Tagihan (tombol Bayar Tagihan).");
         }
-        return new Pembayaran(lama.getIdPembayaran(), lama.getIdTagihan(), Date.valueOf(wajib(txtTanggal.getText())),
-            lama.getJumlahBayar(), (String) cbMetode.getSelectedItem(), txtBukti.getText().trim());
+        return new Pembayaran(lama.getIdPembayaran(), lama.getIdTagihan(), util.Isian.tanggal(wajib(txtTanggal.getText())),
+            lama.getJumlahBayar(), (String) cbMetode.getSelectedItem(), wajib(txtBukti.getText()));
     }
 
     @Override
