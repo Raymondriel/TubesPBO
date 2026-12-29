@@ -1,24 +1,24 @@
 package view;
 
 import dao.DbPembayaran;
-import model.Pembayaran;
 import exception.KostopiaException;
-
-import javax.swing.JTextField;
-import javax.swing.JFrame;
-import javax.swing.JTable;
+import java.awt.Image;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.io.File;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import java.awt.Image;
-import java.io.File;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import model.Pembayaran;
 
 public class FramePembayaran extends FrameCrud<Pembayaran> {
+
     private final JTextField txtTanggal = new JTextField();
     private final JComboBox<String> cbMetode = new JComboBox<>(new String[]{"Transfer Bank", "QRIS", "Tunai"});
     private final JTextField txtBukti = new JTextField();
@@ -50,7 +50,7 @@ public class FramePembayaran extends FrameCrud<Pembayaran> {
 
     @Override
     protected boolean sebelumUbah(JButton tombol) {
-        if (txtTanggal.isEnabled()) {
+        if (cbMetode.isEnabled()) {
             return true;
         }
         btnUbah = tombol;
@@ -88,14 +88,17 @@ public class FramePembayaran extends FrameCrud<Pembayaran> {
                 return;
             }
             Image kecil = new ImageIcon(file.getAbsolutePath()).getImage()
-                .getScaledInstance(380, -1, Image.SCALE_SMOOTH);
+                    .getScaledInstance(380, -1, Image.SCALE_SMOOTH);
             JOptionPane.showMessageDialog(this, new JLabel(new ImageIcon(kecil)), "Bukti", JOptionPane.PLAIN_MESSAGE);
         } catch (KostopiaException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage());
         }
     }
 
-    /** Path lama yang relatif dicari juga di folder upload, sama seperti menu transaksi. */
+    /**
+     * Path lama yang relatif dicari juga di folder upload, sama seperti menu
+     * transaksi.
+     */
     private File cariFile(String path) {
         File file = new File(path);
         if (file.isFile()) {
@@ -105,9 +108,9 @@ public class FramePembayaran extends FrameCrud<Pembayaran> {
     }
 
     private void aktifkanForm(boolean aktif) {
-        txtTanggal.setEnabled(aktif);
+        txtTanggal.setEnabled(false);
         cbMetode.setEnabled(aktif);
-        txtBukti.setEnabled(aktif);
+        txtBukti.setEnabled(false);
     }
 
     private void kunciForm() {
@@ -141,8 +144,8 @@ public class FramePembayaran extends FrameCrud<Pembayaran> {
         if (lama == null) {
             throw new KostopiaException("Tambah pembayaran lewat menu Sewa & Tagihan (tombol Bayar Tagihan).");
         }
-        return new Pembayaran(lama.getIdPembayaran(), lama.getIdTagihan(), util.Isian.tanggal(wajib(txtTanggal.getText())),
-            lama.getJumlahBayar(), (String) cbMetode.getSelectedItem(), wajib(txtBukti.getText()));
+        return new Pembayaran(lama.getIdPembayaran(), lama.getIdTagihan(), lama.getTanggalBayar(),
+                lama.getJumlahBayar(), (String) cbMetode.getSelectedItem(), lama.getBuktiPembayaran());
     }
 
     @Override
