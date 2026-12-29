@@ -51,12 +51,19 @@ public abstract class FrameCrud<T> extends JFrame {
             }
         });
         JPanel tombol = new JPanel();
-        tambahTombol(tombol, "Tambah", () -> {
-            dao.tambah(bacaForm(null));
-            selesai();
-        });
-        tambahTombol(tombol, "Ubah", () -> {
-            dao.ubah(bacaForm(terpilih()));
+        if (bisaTambah()) {
+            tambahTombol(tombol, "Tambah", () -> {
+                dao.tambah(bacaForm(null));
+                selesai();
+            });
+        }
+        JButton btnUbah = new JButton("Ubah");
+        pasangTombol(tombol, btnUbah, () -> {
+            T t = terpilih();
+            if (!sebelumUbah(btnUbah)) {
+                return;
+            }
+            dao.ubah(bacaForm(t));
             selesai();
         });
         tambahTombol(tombol, "Hapus", () -> {
@@ -76,6 +83,7 @@ public abstract class FrameCrud<T> extends JFrame {
         atas.add(tombol, BorderLayout.SOUTH);
         add(atas, BorderLayout.NORTH);
         add(new JScrollPane(tabel), BorderLayout.CENTER);
+        aturTabel(tabel);
         muat();
     }
 
@@ -89,7 +97,10 @@ public abstract class FrameCrud<T> extends JFrame {
     }
 
     private void tambahTombol(JPanel panel, String teks, Aksi aksi) {
-        JButton b = new JButton(teks);
+        pasangTombol(panel, new JButton(teks), aksi);
+    }
+
+    private void pasangTombol(JPanel panel, JButton b, Aksi aksi) {
         b.addActionListener(e -> {
             try {
                 aksi.jalankan();
@@ -119,7 +130,7 @@ public abstract class FrameCrud<T> extends JFrame {
         return nilai.trim();
     }
 
-    private void selesai() {
+    protected final void selesai() {
         muat();
         kosongkan();
     }
@@ -140,6 +151,19 @@ public abstract class FrameCrud<T> extends JFrame {
     }
 
     protected void tombolTambahan(JPanel panel) {
+    }
+
+    /** Subclass mengembalikan false bila data tidak boleh ditambah dari layar ini. */
+    protected boolean bisaTambah() {
+        return true;
+    }
+
+    /** Kembalikan false untuk menunda penyimpanan, misalnya saat form baru dibuka untuk diedit. */
+    protected boolean sebelumUbah(JButton tombol) {
+        return true;
+    }
+
+    protected void aturTabel(JTable tabel) {
     }
 
     protected abstract Object[] keBaris(T t);

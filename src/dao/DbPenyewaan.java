@@ -287,36 +287,6 @@ public class DbPenyewaan {
         }
     }
 
-    public void buatTagihan(int idPemesanan, double total) throws SQLException, KostopiaException {
-        cekNominal(total);
-        if (Db.jalankan("INSERT INTO tagihan (id_pemesanan, tanggal_tagihan, jatuh_tempo, total_tagihan) "
-                + "SELECT ?, ?, ?, ? FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM tagihan WHERE id_pemesanan = ?)",
-                idPemesanan, java.sql.Date.valueOf(java.time.LocalDate.now()),
-                java.sql.Date.valueOf(java.time.LocalDate.now().plusDays(5)), total, idPemesanan) != 1) {
-            throw new KostopiaException("Sewa ini sudah punya tagihan.");
-        }
-    }
-
-    public void ubahTagihan(int idTagihan, double total) throws SQLException, KostopiaException {
-        cekNominal(total);
-        if (Db.jalankan("UPDATE tagihan SET total_tagihan = ? WHERE id_tagihan = ? AND status_tagihan = 'Belum Lunas'",
-                total, idTagihan) != 1) {
-            throw new KostopiaException("Hanya tagihan Belum Lunas yang bisa diubah.");
-        }
-    }
-
-    public void hapusTagihan(int idTagihan) throws SQLException, KostopiaException {
-        if (Db.jalankan("DELETE FROM tagihan WHERE id_tagihan = ? AND status_tagihan = 'Belum Lunas'", idTagihan) != 1) {
-            throw new KostopiaException("Hanya tagihan Belum Lunas yang bisa dihapus.");
-        }
-    }
-
-    private void cekNominal(double total) throws KostopiaException {
-        if (total <= 0) {
-            throw new KostopiaException("Total tagihan harus lebih dari 0.");
-        }
-    }
-
     private void closeQuietly(AutoCloseable resource) {
         if (resource != null) {
             try {
