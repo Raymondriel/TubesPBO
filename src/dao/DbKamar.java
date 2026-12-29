@@ -104,6 +104,9 @@ public class DbKamar {
 
     public void tambahKamar(KamarBase kamar) throws SQLException, KostopiaException {
         validasi(kamar);
+        if ("Terisi".equals(kamar.getStatusKamar())) {
+            throw new KostopiaException("Status Terisi hanya diisi otomatis saat kamar disewa.");
+        }
         String sql = "INSERT INTO kamar (id_user, id_kategori, nomor_kamar, status_kamar, harga, fasilitas) " +
                      "VALUES (?, ?, ?, ?, ?, ?)";
         try (Connection conn = DatabaseConnection.getConnection();
@@ -120,8 +123,11 @@ public class DbKamar {
 
     public void ubahKamar(KamarBase kamar) throws SQLException, KostopiaException {
         validasi(kamar);
-        if (!"Terisi".equals(kamar.getStatusKamar()) && punyaSewaAktif(kamar.getIdKamar())) {
-            throw new KostopiaException("Kamar sedang disewa. Selesaikan atau batalkan sewanya dulu.");
+        boolean disewa = punyaSewaAktif(kamar.getIdKamar());
+        if (disewa != "Terisi".equals(kamar.getStatusKamar())) {
+            throw new KostopiaException(disewa
+                ? "Kamar sedang disewa. Selesaikan atau batalkan sewanya dulu."
+                : "Status Terisi hanya diisi otomatis saat kamar disewa.");
         }
         String sql = "UPDATE kamar SET id_user = ?, id_kategori = ?, nomor_kamar = ?, " +
                      "status_kamar = ?, harga = ? WHERE id_kamar = ?";
@@ -157,7 +163,7 @@ public class DbKamar {
         }
     }
 
-    private boolean punyaSewaAktif(int idKamar) throws SQLException {
+    public boolean punyaSewaAktif(int idKamar) throws SQLException {
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(
                  "SELECT 1 FROM penyewaan WHERE id_kamar = ? AND status_pemesanan = 'Aktif'")) {

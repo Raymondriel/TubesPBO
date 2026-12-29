@@ -10,6 +10,7 @@ import model.KategoriKamar;
 import model.PemilikKost;
 
 import javax.swing.BorderFactory;
+import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
@@ -68,7 +69,7 @@ public class FrameKamar extends JFrame {
         cbKategori = new JComboBox<>();
         cbKategori.addActionListener(e -> updateHargaDasar());
         txtNomorKamar = new JTextField();
-        cbStatus = new JComboBox<>(new String[]{"Tersedia", "Terisi", "Perbaikan"});
+        cbStatus = new JComboBox<>(new String[]{"Tersedia", "Perbaikan"});
         txtHarga = new JTextField();
         txtHarga.setEditable(false);
         txtTotalBulanan = new JTextField();
@@ -318,8 +319,24 @@ public class FrameKamar extends JFrame {
             }
         }
 
-        cbStatus.setSelectedItem(tableModel.getValueAt(row, 4).toString());
+        try {
+            aturStatus(dbKamar.punyaSewaAktif(idKamarDipilih), tableModel.getValueAt(row, 4).toString());
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(this, "Gagal memeriksa sewa kamar: " + e.getMessage(),
+                "Error Database", JOptionPane.ERROR_MESSAGE);
+        }
         updateHargaDasar();
+    }
+
+    /** "Terisi" diatur otomatis oleh sewa; pemilik hanya memilih Tersedia atau Perbaikan. */
+    private void aturStatus(boolean disewa, String status) {
+        cbStatus.setModel(new DefaultComboBoxModel<>(disewa
+            ? new String[]{"Terisi"}
+            : new String[]{"Tersedia", "Perbaikan"}));
+        cbStatus.setEnabled(!disewa);
+        if (!disewa && "Perbaikan".equals(status)) {
+            cbStatus.setSelectedItem(status);
+        }
     }
 
     private void resetForm() {
@@ -332,7 +349,7 @@ public class FrameKamar extends JFrame {
         } else {
             updateHargaDasar();
         }
-        cbStatus.setSelectedIndex(0);
+        aturStatus(false, "Tersedia");
         tblKamar.clearSelection();
     }
 }
